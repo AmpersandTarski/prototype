@@ -16,6 +16,11 @@ module.exports = {
       id: "prototype/guides/configuring-environments",
     },
     {
+      label: "Deploying a System of Contexts",
+      type: "doc",
+      id: "prototype/guides/deploying-a-system-of-contexts",
+    },
+    {
       label: "BOX Template Development Guide",
       type: "doc",
       id: "prototype/guides/box-template-development-guide",

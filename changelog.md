@@ -12,6 +12,27 @@ Additional labels for pre-release and build metadata are available as extensions
 
 ## Unreleased
 
+* **Ships with Ampersand compiler v6.0.0, and accepts no compiler below 6 (`compiler-version.txt`: `>=6.0.0`).**
+  Ampersand 6 changes the syntax of interfaces: an interface stands outside every `CONTEXT` block, and its
+  declaration is separate from its use, `INTERFACE Plots ON Garden FOR Volunteer`. A script with an interface
+  inside a block no longer compiles, so every project that builds on this image rewrites its scripts once with
+  `scripts/interfaces-outside-contexts.py` from the Ampersand repository (tag v6.0.0). That script rewrote the
+  126 interfaces in the 30 scripts of this repository. The files that the compiler generates for the framework
+  are the same as under v5.15.0, apart from version lines and source paths, so the framework code needed no
+  change for them.
+* **A system that `ampersand deploy` generates runs on this image, front-ends included.** Ampersand 6 writes a
+  compose file with an application per database, a web server per `FRONTEND` statement that serves the
+  interfaces of that front-end and passes `/api/` on to its back-end, and a database user per back-end with
+  the rights of what its context reads and writes (`db-init/01-grants.sh`). The generated Dockerfiles build on
+  the image that `FRAMEWORK_IMAGE` names, `ampersandtarski/prototype-framework:latest` by default.
+  `test/multi-context/run-deployment.sh` now builds and checks the front-ends as well: each serves its
+  interfaces, answers a route of the application with its index, and keeps one session over two requests
+  through its proxy. The new scenario `frontends` has two back-ends, two front-ends and a role hierarchy, and
+  checks which interfaces each front-end contains and what each database user may read and write.
+* **A front-end shows a link to an interface only when it contains that interface (OK-37).** The back-end lists
+  every interface of the session's active roles, and a front-end of a system contains only those of its own
+  roles. A menu item, a button under "New" and a link in the dropdown of an atom no longer point to a route
+  that the front-end lacks; before, the menu item had no target and the link led to `/`.
 * **The framework expects MariaDB 12.3 (#555).** Every compose file and test stack of the framework
   runs `mariadb:12.3`, the long-term-support release, maintained until 2029; MariaDB 10.6 left
   community maintenance on 6 July 2026. On 10.6 and 10.11 a join with a materialised union or
