@@ -10,6 +10,11 @@
   En dan kunnen jullie het samen realiseren, zodat je dat issue ook zelf kunt afsluiten."
   De sessie van het framework scherpt de vraag aan met de sessie van Ampersand en schrijft daarna het issue bij Ampersand.
   De sessie van Ampersand zet de oplossing erbij, beide sessies bouwen haar, en de sessie van het framework sluit het issue zodra zij de oplossing heeft nagemeten.
+- **Een opdracht om iets op te pakken loopt door tot de pull request klaarstaat; een technische keuze binnen het framework beslist de sessie zelf.**
+  Op 27 november 2026 schreef Stef "Pak prototype#555 op.", en de volgende ochtend stond het werk stil bij een vraag aan hem.
+  Op 28 november 2026 schreef hij: "Waarom negeer je mijn bevel om dit af te maken voor zo'n onbenullige vraag. Je moet het gewoon oplossen!"
+  De onderhouder van het framework kiest zelf wanneer de keuze binnen het framework valt, legt de afweging vast in `DesignChoices.md` en noemt de keuze in het verslag.
+  Een merge naar main, een release en wat onomkeerbaar is of buiten het framework valt, gaan wel naar Stef.
 - **Een UX-idee bouw je op een concrete vraag; zonder vraag rust het in zijn issue.**
   Op 23 oktober 2026 vroeg een sessie naar het datagrid uit de UX-verkenning van 29 september 2026.
   Stef: "Nee, laat het datagrid maar rusten. Daar is op dit moment geen concrete vraag naar. Je mag wel het issue #1166 bijwerken en verfijnen met dit soort onderzoeksresultaten."
@@ -53,6 +58,15 @@ Die tekst gaat in een spec ook door de nieuwe weg, want een onderdeel dat zijn D
 Raakt een wijziging de Markdown-editor of zijn pakketten (`@milkdown/*`, `node-diff3`, `marked` en wat daaronder hangt), dan noemt het merge-rapport de uitkomst van `npm audit` in `frontend/`, van een security-review van het verschil, en van `check-editor-html.mjs` uit `test/projects/markup`; zo besloot Stef het op 20 november 2026 (DesignChoices OK-35, overweging 6).
 
 De runner compileert het model in je werkkopie: ná een run staan in `backend/generics/` en `html/` de bestanden van het laatst gedraaide project (allebei gitignored). Draai `./generate.sh <project>` om je dev-stack terug te zetten op het project waaraan je werkt.
+
+### Worktrees opruimen
+
+Een worktree van deze repository kan in gebruik zijn bij een andere sessie, ook als zijn tak al in `main` zit.
+Op 27 november 2026 vroeg Stef naar de vele workspaces van deze repository en schreef: "Ja, ruim op."
+De sessie verwijderde daarop ook `~/git/PrototypeFramework-mariadb123`, met `git worktree remove` en `rm -r -f`, terwijl de sessie van prototype#555 daarin werkte.
+Stef: "De sessie van #555 heeft zichzelf herpakt en begint opnieuw, dus dat is geen ramp. Het is alleen jammer van de tokens."
+Daarom ruimt `opruimen.sh` (in `~/.local/bin`, afspraak in `werkwijze/Branches.md` van de Werkplaats) de worktrees op, eerst zonder `--ruim` om te zien wat het wil doen en daarna met `--ruim`.
+Het script laat een worktree staan waarvan de tak commits heeft die niet in `main` staan, of die zonder merge-commit in `main` kwam en korter dan 72 uur geleden nog gebruikt is; een eigen lus met `git worktree remove` of `rm` kent die toetsen niet.
 
 ## 3. Base Image Bouwen (Voor linux/amd64)
 Het base image (`ampersandtarski/prototype-framework:local`) wordt gebruikt in `FROM` statements van alle test- en klantprojecten.
