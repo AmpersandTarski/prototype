@@ -10,6 +10,11 @@
   En dan kunnen jullie het samen realiseren, zodat je dat issue ook zelf kunt afsluiten."
   De sessie van het framework scherpt de vraag aan met de sessie van Ampersand en schrijft daarna het issue bij Ampersand.
   De sessie van Ampersand zet de oplossing erbij, beide sessies bouwen haar, en de sessie van het framework sluit het issue zodra zij de oplossing heeft nagemeten.
+- **Een opdracht om iets op te pakken loopt door tot de pull request klaarstaat; een technische keuze binnen het framework beslist de sessie zelf.**
+  Op 27 november 2026 schreef Stef "Pak prototype#555 op.", en de volgende ochtend stond het werk stil bij een vraag aan hem.
+  Op 28 november 2026 schreef hij: "Waarom negeer je mijn bevel om dit af te maken voor zo'n onbenullige vraag. Je moet het gewoon oplossen!"
+  De onderhouder van het framework kiest zelf wanneer de keuze binnen het framework valt, legt de afweging vast in `DesignChoices.md` en noemt de keuze in het verslag.
+  Een merge naar main, een release en wat onomkeerbaar is of buiten het framework valt, gaan wel naar Stef.
 - **Een UX-idee bouw je op een concrete vraag; zonder vraag rust het in zijn issue.**
   Op 23 oktober 2026 vroeg een sessie naar het datagrid uit de UX-verkenning van 29 september 2026.
   Stef: "Nee, laat het datagrid maar rusten. Daar is op dit moment geen concrete vraag naar. Je mag wel het issue #1166 bijwerken en verfijnen met dit soort onderzoeksresultaten."
