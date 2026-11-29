@@ -15,8 +15,10 @@ RELATION school[Library.Member*SchoolName] [UNI]
 REPRESENT SchoolName TYPE ALPHANUMERIC
 POPULATION school[Library.Member*SchoolName] CONTAINS [ ("m1", "Het Stedelijk") ; ("m2", "Het Stedelijk") ]
 
+ENDCONTEXT
+
 INTERFACE Persons : "_SESSION";V[SESSION*Person] cRuD BOX
   [ "Person" : I cRud
   ]
+INTERFACE Persons ON School
 
-ENDCONTEXT

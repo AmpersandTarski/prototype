@@ -11,32 +11,39 @@ REPRESENT Text TYPE ALPHANUMERIC
 RELATION sessionText[SESSION*Text] [UNI]
 MEANING "A piece of text known in the current session."
 
+ENDCONTEXT
+
 INTERFACE PublicIfc LABEL "Public interface": "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "text (public)" : sessionText cRUd
    ]
+INTERFACE PublicIfc ON DoorAccessTest
 
-INTERFACE EditorIfc LABEL "Editor interface" FOR Editor : "_SESSION"[SESSION] cRud BOX<TABLE>
+INTERFACE EditorIfc LABEL "Editor interface" : "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "text (Editor)" : sessionText cRUd
    ]
+INTERFACE EditorIfc ON DoorAccessTest FOR Editor
 
-INTERFACE ReaderIfc LABEL "Reader interface" FOR Reader : "_SESSION"[SESSION] cRud BOX<TABLE>
+INTERFACE ReaderIfc LABEL "Reader interface" : "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "text (Reader)" : sessionText cRUd
    ]
+INTERFACE ReaderIfc ON DoorAccessTest FOR Reader
 
-INTERFACE StampIfc LABEL "Stamp interface" FOR Stampreporter : "_SESSION"[SESSION] cRud BOX<TABLE>
+INTERFACE StampIfc LABEL "Stamp interface" : "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "text (Stampreporter)" : sessionText cRUd
    ]
+INTERFACE StampIfc ON DoorAccessTest FOR Stampreporter
 
-INTERFACE AnonIfc LABEL "Anonymous interface" FOR Anonymous : "_SESSION"[SESSION] cRud BOX<TABLE>
+INTERFACE AnonIfc LABEL "Anonymous interface" : "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "text (Anonymous)" : sessionText cRUd
    ]
+INTERFACE AnonIfc ON DoorAccessTest FOR Anonymous
 
 -- The interfaces that a session may open: those of every allowed role, and the role-less ones (Any)
 -- for every allowed role that is a person's role.
-INTERFACE Access FOR ExecEngine : PrototypeContext.sessionAllowedRoles;PrototypeContext.ifcRoles~
+INTERFACE Access : PrototypeContext.sessionAllowedRoles;PrototypeContext.ifcRoles~
    \/ PrototypeContext.sessionAllowedRoles;(I[PrototypeContext.Role] - ("Anonymous"[PrototypeContext.Role] \/ "Stampreporter"[PrototypeContext.Role]));V[PrototypeContext.Role*PrototypeContext.Role];"Any"[PrototypeContext.Role];PrototypeContext.ifcRoles~
    cRud BOX<TABLE>
    [ "interface" : I[PrototypeContext.Interface] cRud
    ]
+INTERFACE Access ON DoorAccessTest FOR ExecEngine
 
-ENDCONTEXT

@@ -51,59 +51,6 @@ CONTEXT ProjectAdministration LABEL "Project Administration" IN ENGLISH
   ROLE ExecEngine MAINTAINS EveryProjectleaderIsAlsoProjectmember
   RULE EveryProjectleaderIsAlsoProjectmember LABEL "Every projectleader is also projectmember" : pl |- member
   VIOLATION (TXT "{EX}InsPair;member;Project;", SRC I, TXT ";Person;", TGT I)
-  
-
---[ Public interfaces ]--------------------------------------------------------
-  INTERFACE ActiveProjects LABEL "Active projects" : V[SESSION*Project];projectActive BOX <TABLE sortable sortBy="Name" order="desc">
-    [ "Projects"      : I[Project]
-    , "Name"          : projectName
-    , "Description"   : projectDescription
-    , "Projectleider" : pl
-    , "Email"         : pl[Project*Person]
-    , "Start"         : projectStartDate
-    , "Status"        : projectStatus
-    , "Active"        : projectActive
-    ]
-  
-  INTERFACE Project : I[Project] cRud BOX <FORM title="Project form" showNavMenu>
-    [ "Name"                : projectName
-    , "Description"         : projectDescription
-    , "(Planned) start date": projectStartDate
-    , "Status"              : projectStatus
-    , "Active"              : projectActive
-    , "Current PL"          : pl
-    , "Project members"     : member BOX <TABLE title="Project members">
-      [ "Name"              : personFirstName
-      , "Email"             : personEmail
-      ]
-    ]
-    
-  INTERFACE Person    : I[Person] CRuD BOX <FORM>
-    [ "First name"      : personFirstName RU
-    , "Last name"       : personLastName RU
-    , "Status"          : personStatus RU
-    , "Email"           : personEmail RU
-    , "Projects"        : I BOX <TABS>
-      [ "Active"        : (member~ \/ pl~);projectActive
-      , "Inactive"      : (member~ \/ pl~);(-projectActive)
-      ]
-    , "Works with"      : workswith
-    ]
-  
---[ Interfaces for planner ]---------------------------------------------------
-  INTERFACE InactiveProjects LABEL "Inactive projects" FOR Planner : V[SESSION*Project];(-(projectActive) /\ I) BOX <TABLE noHeader noRootTitle>
-    [ "Name"            : I
-    , "Description"     : projectDescription
-    , "Projectleider"   : pl RU
-    , "Status"          : projectStatus
-    , "Active"          : projectActive RU
-    ]
-  
-  INTERFACE People  FOR Planner : V[SESSION*Person]   CRuD BOX
-    [ "Person"          : I[Person]
-    , "Email"           : personEmail
-    , "Projects"        : member~ 
-    ]
 
   POPULATION PrototypeContext.label[PrototypeContext.Role*PrototypeContext.Label] 
   CONTAINS [("Administrator", "Administrator")
@@ -115,3 +62,60 @@ CONTEXT ProjectAdministration LABEL "Project Administration" IN ENGLISH
   VIEW PersonName  : Person DEFAULT { firstName : personFirstName, txt1: TXT " ", lastName : personLastName } ENDVIEW
   
 ENDCONTEXT
+
+--[ Public interfaces ]--------------------------------------------------------
+INTERFACE ActiveProjects LABEL "Active projects" : V[SESSION*Project];projectActive BOX <TABLE sortable sortBy="Name" order="desc">
+    [ "Projects"      : I[Project]
+    , "Name"          : projectName
+    , "Description"   : projectDescription
+    , "Projectleider" : pl
+    , "Email"         : pl[Project*Person]
+    , "Start"         : projectStartDate
+    , "Status"        : projectStatus
+    , "Active"        : projectActive
+    ]
+INTERFACE ActiveProjects ON ProjectAdministration
+
+INTERFACE Project : I[Project] cRud BOX <FORM title="Project form" showNavMenu>
+  [ "Name"                : projectName
+  , "Description"         : projectDescription
+  , "(Planned) start date": projectStartDate
+  , "Status"              : projectStatus
+  , "Active"              : projectActive
+  , "Current PL"          : pl
+  , "Project members"     : member BOX <TABLE title="Project members">
+    [ "Name"              : personFirstName
+    , "Email"             : personEmail
+    ]
+  ]
+INTERFACE Project ON ProjectAdministration
+
+INTERFACE Person    : I[Person] CRuD BOX <FORM>
+  [ "First name"      : personFirstName RU
+  , "Last name"       : personLastName RU
+  , "Status"          : personStatus RU
+  , "Email"           : personEmail RU
+  , "Projects"        : I BOX <TABS>
+    [ "Active"        : (member~ \/ pl~);projectActive
+    , "Inactive"      : (member~ \/ pl~);(-projectActive)
+    ]
+  , "Works with"      : workswith
+  ]
+INTERFACE Person ON ProjectAdministration
+
+--[ Interfaces for planner ]---------------------------------------------------
+INTERFACE InactiveProjects LABEL "Inactive projects" : V[SESSION*Project];(-(projectActive) /\ I) BOX <TABLE noHeader noRootTitle>
+    [ "Name"            : I
+    , "Description"     : projectDescription
+    , "Projectleider"   : pl RU
+    , "Status"          : projectStatus
+    , "Active"          : projectActive RU
+    ]
+INTERFACE InactiveProjects ON ProjectAdministration FOR Planner
+
+INTERFACE People : V[SESSION*Person]   CRuD BOX
+  [ "Person"          : I[Person]
+  , "Email"           : personEmail
+  , "Projects"        : member~ 
+  ]
+INTERFACE People ON ProjectAdministration FOR Planner

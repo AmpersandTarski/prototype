@@ -12,9 +12,11 @@ RELATION worksFor[Person*Organization]
 RULE PersonHasName : I[Person] |- personName;personName~
 MEANING "Every person has a name"
 
+ENDCONTEXT
+
 INTERFACE Persons : V[SESSION*Person] cRud BOX
   [ "Name" : personName cRUd
   , "Works for" : worksFor cRUd
   ]
+INTERFACE Persons ON OtelTracing
 
-ENDCONTEXT

@@ -23,12 +23,17 @@ ROLE ExecEngine MAINTAINS ShowAllBookings
 RULE ShowAllBookings: V[SESSION*Booking] |- allBookings
 VIOLATION (TXT "{EX} InsPair;allBookings;SESSION;", SRC I, TXT ";Booking;", TGT I)
 
+POPULATION Booking CONTAINS [ "booking1", "booking2" ]
+
+ENDCONTEXT
+
 TRANSACTIONAL INTERFACE Bookings: "_SESSION"[SESSION] cRud BOX<TABLE>
   [ "Bookings": allBookings cRud BOX<FORM>
       [ "Guest name": guestName cRUd
       , "Confirmed": confirmed cRUd
       ]
   ]
+INTERFACE Bookings ON TransactionalDemo
 
 -- Non-transactional wrapper that pulls in the TRANSACTIONAL interface as a
 -- subinterface reference. The referenced interface must bring its own
@@ -36,7 +41,5 @@ TRANSACTIONAL INTERFACE Bookings: "_SESSION"[SESSION] cRud BOX<TABLE>
 INTERFACE Wrapper : "_SESSION"[SESSION] cRud BOX<FORM>
   [ "Bookings (via reference)" : I INTERFACE Bookings
   ]
+INTERFACE Wrapper ON TransactionalDemo
 
-POPULATION Booking CONTAINS [ "booking1", "booking2" ]
-
-ENDCONTEXT

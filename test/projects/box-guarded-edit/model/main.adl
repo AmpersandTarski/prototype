@@ -12,6 +12,8 @@ POPULATION Choice CONTAINS [ "here", "elsewhere" ]
 POPULATION homeHere[Artefact*Artefact] CONTAINS [ ("here", "here") ]
 POPULATION text[Choice*Text] CONTAINS [ ("here", "old here"), ("elsewhere", "old elsewhere") ]
 
+ENDCONTEXT
+
 INTERFACE Choice : I[Choice] cRud BOX <FORM>
     -- The term ends on I[Choice] outside the intersection, because a field of Choice needs a box with that target:
     -- the compiler drops I[Choice] from I[Choice];homeHere;I[Choice] and gives that box the target Artefact.
@@ -20,5 +22,5 @@ INTERFACE Choice : I[Choice] cRud BOX <FORM>
     , "Contents" : I cRud BOX <FORM>
         [ "Text" : text cRud ]
     ]
+INTERFACE Choice ON BoxGuardedEdit
 
-ENDCONTEXT

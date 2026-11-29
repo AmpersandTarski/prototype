@@ -11,25 +11,30 @@ REPRESENT Text TYPE ALPHANUMERIC
 RELATION sessionText[SESSION*Text] [UNI]
 MEANING "A piece of text known in the current session."
 
-INTERFACE PublicIfc LABEL "Public interface": "_SESSION"[SESSION] cRud BOX<TABLE>
-   [ "text (public)" : sessionText cRUd
-   ]
-
-INTERFACE EditorIfc LABEL "Editor interface" FOR Editor : "_SESSION"[SESSION] cRud BOX<TABLE>
-   [ "text (Editor)" : sessionText cRUd
-   ]
-
-INTERFACE ReaderIfc LABEL "Reader interface" FOR Reader : "_SESSION"[SESSION] cRud BOX<TABLE>
-   [ "text (Reader)" : sessionText cRUd
-   ]
-
-INTERFACE AnonIfc LABEL "Anonymous interface" FOR Anonymous : "_SESSION"[SESSION] cRud BOX<TABLE>
-   [ "text (Anonymous)" : sessionText cRUd
-   ]
-
 -- A role declared only with MAINTAINS has no atom in the metapopulation; the door adds it.
 RULE AuditorSignal : sessionText |- sessionText
 MEANING "A signal that the role Auditor maintains."
 ROLE Auditor MAINTAINS AuditorSignal
 
 ENDCONTEXT
+
+INTERFACE PublicIfc LABEL "Public interface": "_SESSION"[SESSION] cRud BOX<TABLE>
+   [ "text (public)" : sessionText cRUd
+   ]
+INTERFACE PublicIfc ON DoorTest
+
+INTERFACE EditorIfc LABEL "Editor interface" : "_SESSION"[SESSION] cRud BOX<TABLE>
+   [ "text (Editor)" : sessionText cRUd
+   ]
+INTERFACE EditorIfc ON DoorTest FOR Editor
+
+INTERFACE ReaderIfc LABEL "Reader interface" : "_SESSION"[SESSION] cRud BOX<TABLE>
+   [ "text (Reader)" : sessionText cRUd
+   ]
+INTERFACE ReaderIfc ON DoorTest FOR Reader
+
+INTERFACE AnonIfc LABEL "Anonymous interface" : "_SESSION"[SESSION] cRud BOX<TABLE>
+   [ "text (Anonymous)" : sessionText cRUd
+   ]
+INTERFACE AnonIfc ON DoorTest FOR Anonymous
+

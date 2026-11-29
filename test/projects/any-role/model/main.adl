@@ -13,19 +13,23 @@ REPRESENT Text TYPE ALPHANUMERIC
 RELATION sessionText[SESSION*Text] [UNI]
 MEANING "A piece of text known in the current session."
 
+ENDCONTEXT
+
 -- No FOR-clause: this interface is coupled to the "Any" role by the compiler.
 INTERFACE PublicIfc LABEL "Public interface": "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "text (public)" : sessionText cRUd
    ]
+INTERFACE PublicIfc ON AnyRoleTest
 
 -- Explicit role: only reachable when SomeScriptRole is the active role.
-INTERFACE ScriptRoleIfc LABEL "Script-role interface" FOR SomeScriptRole : "_SESSION"[SESSION] cRud BOX<TABLE>
+INTERFACE ScriptRoleIfc LABEL "Script-role interface" : "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "text (SomeScriptRole)" : sessionText cRUd
    ]
+INTERFACE ScriptRoleIfc ON AnyRoleTest FOR SomeScriptRole
 
 -- Explicit Anonymous role: reachable for the no-user (Anonymous) session.
-INTERFACE AnonIfc LABEL "Anonymous interface" FOR Anonymous : "_SESSION"[SESSION] cRud BOX<TABLE>
+INTERFACE AnonIfc LABEL "Anonymous interface" : "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "text (Anonymous)" : sessionText cRUd
    ]
+INTERFACE AnonIfc ON AnyRoleTest FOR Anonymous
 
-ENDCONTEXT

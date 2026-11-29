@@ -115,6 +115,8 @@ REPRESENT TaskName TYPE ALPHANUMERIC
 POPULATION taskName CONTAINS 
   [ ("task1", "Test task") ]
 
+ENDCONTEXT
+
 INTERFACE TestInterface : "_SESSION" ; V[SESSION*Task] cRud BOX<FORM>
   [ "Task Name" : taskName cRud
   , "Complete Task" : I cRud BOX<YOURTEMPLATE>
@@ -122,6 +124,7 @@ INTERFACE TestInterface : "_SESSION" ; V[SESSION*Task] cRud BOX<FORM>
       , "property" : isCompleted cRUd
       ]
   ]
+INTERFACE TestInterface ON YourTemplateTest
 ```
 
 ### Step 3: Compile and Test
@@ -413,6 +416,8 @@ POPULATION taskName CONTAINS
   , ("task2", "Test PROPBUTTON set/clear actions")
   ]
 
+ENDCONTEXT
+
 INTERFACE PropButtonDemo LABEL "PROPBUTTON Test Interface" : "_SESSION" ; V[SESSION*Task] cRud BOX<FORM>
   [ "Task Name" : taskName cRud
   , "Status Info" : I cRud BOX<FORM>
@@ -434,12 +439,14 @@ INTERFACE PropButtonDemo LABEL "PROPBUTTON Test Interface" : "_SESSION" ; V[SESS
           ]
       ]
   ]
+INTERFACE PropButtonDemo ON PropButtonTest
 
 INTERFACE TaskOverview LABEL "Task Status Overview" : V[SESSION*Task] BOX<TABLE>
   [ "Task" : taskName
   , "Completed" : isCompleted
   , "Active" : isActive
   ]
+INTERFACE TaskOverview ON PropButtonTest
 ```
 
 ### Testing Scenarios

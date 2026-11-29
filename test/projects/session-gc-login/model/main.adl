@@ -71,18 +71,21 @@ ROLE ExecEngine MAINTAINS GrantUserRole
 RULE GrantUserRole LABEL "User sessions have allowed role User": sessionIsUser |- PrototypeContext.sessionAllowedRoles;"User";PrototypeContext.sessionAllowedRoles~
 VIOLATION (TXT "{EX} InsPair;PrototypeContext.sessionAllowedRoles;SESSION;", SRC I, TXT ";PrototypeContext.Role;User")
 
+ENDCONTEXT
+
 --[Interfaces]--
-INTERFACE Login FOR Anonymous : "_SESSION"[SESSION] cRud BOX<TABLE>
+INTERFACE Login : "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "userid"    : loginUserid cRUd
    , "password"  : loginPassword cRUd
    , "loginReq"  : sessionLoginReq cRUd
    , "logoutReq" : sessionLogoutReq cRUd
    , "loggedInAs": sessionAccount;accUserid cRud
    ]
+INTERFACE Login ON SessionGCLogin FOR Anonymous
 
-INTERFACE Secured FOR User : "_SESSION"[SESSION] cRud BOX<TABLE>
+INTERFACE Secured : "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "myAccount" : sessionAccount;accUserid cRud
    , "logoutReq" : sessionLogoutReq cRUd
    ]
+INTERFACE Secured ON SessionGCLogin FOR User
 
-ENDCONTEXT

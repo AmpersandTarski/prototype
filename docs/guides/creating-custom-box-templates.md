@@ -138,11 +138,14 @@ CONCEPT Project ""
 RELATION projectMember[Project*Employee]
 RELATION eligibleEmployees[Employee] [PROP]
 
+ENDCONTEXT
+
 -- Test interface using your template
 INTERFACE ProjectForm : "_SESSION"[SESSION]; V[SESSION*Project] cRud BOX<FORM>
   [ "Assign employee" : projectMember cRud BOX<FILTEREDDROPDOWN>
     [ select : eligibleEmployees ]
   ]
+INTERFACE ProjectForm ON FilteredDropdownTest
 ```
 
 ### Test Different Scenarios

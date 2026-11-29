@@ -10,8 +10,10 @@ CONCEPT Name "A person's name"
 RELATION name[Person*Name] [UNI,TOT]
 MEANING "Every person has exactly one name. TOT makes this an invariant."
 
+ENDCONTEXT
+
 INTERFACE Persons : V[SESSION*Person] cRud BOX
   [ "name" : name cRUd
   ]
+INTERFACE Persons ON ImportBootstrap
 
-ENDCONTEXT

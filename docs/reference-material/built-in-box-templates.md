@@ -279,6 +279,8 @@ CONTEXT TaskManagement
 RELATION taskName [Task*TaskName] [UNI,TOT]
 RELATION isCompleted [Task] [PROP,UNI]
 
+ENDCONTEXT
+
 INTERFACE TaskList : "_SESSION" ; V[SESSION*Task] cRud
 BOX <TABLE>
 [ "Task Name" : taskName cRud
@@ -287,6 +289,7 @@ BOX <TABLE>
   , "property" : isCompleted cRUd
   ]
 ]
+INTERFACE TaskList ON TaskManagement
 ```
 
 The property relation must have both `[PROP,UNI]` constraints for PROPBUTTON to work. Use the prescribed field names `"label"` and `"property"` exactly as shown, including the quotes. The property expression should reference the relation itself, not an I-expression. The CRUD annotation on the property must allow Update (capital U) for toggling to function.
@@ -327,6 +330,8 @@ RELATION isActive [Project] [PROP,UNI]
 RELATION isArchived [Project] [PROP,UNI]
 RELATION priority [Project*Priority] [UNI]
 
+ENDCONTEXT
+
 INTERFACE ProjectDashboard : "_SESSION" ; V[SESSION*Project] cRud
 BOX <TABLE>
 [ "Project" : projectName cRud
@@ -346,6 +351,7 @@ BOX <TABLE>
   , "action" : TXT "set"
   ]
 ]
+INTERFACE ProjectDashboard ON ProjectManagement
 ```
 
 ### Common Issues

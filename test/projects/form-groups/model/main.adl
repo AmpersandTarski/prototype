@@ -27,10 +27,13 @@ POPULATION text     CONTAINS [ ("R1", "A new coordinator writes a note after one
 POPULATION owner    CONTAINS [ ("R1", "Alice") ]
 POPULATION mentions CONTAINS [ ("RuleA", "R1"), ("RuleB", "R1") ]
 
+ENDCONTEXT
+
 INTERFACE Requirements : "_SESSION";V[SESSION*Requirement] cRud BOX <TABLE>
     [ "Requirement" : I      cRud LINKTO INTERFACE Requirement
     , "Status"      : status cRud
     ]
+INTERFACE Requirements ON FormGroups
 
 INTERFACE Requirement : I[Requirement] cRud BOX <FORM>
     [ "Properties"   : I cRud BOX <FORM>
@@ -52,6 +55,7 @@ INTERFACE Requirement : I[Requirement] cRud BOX <FORM>
         [ "Earlier versions" : earlier cRud
         ]
     ]
+INTERFACE Requirement ON FormGroups
 
 INTERFACE RequirementTabs : I[Requirement] cRud BOX <TABS hideSubOnNoRecords>
     [ "Properties"   : I cRud BOX <FORM>
@@ -71,13 +75,15 @@ INTERFACE RequirementTabs : I[Requirement] cRud BOX <TABS hideSubOnNoRecords>
         [ "Earlier versions" : earlier cRud
         ]
     ]
+INTERFACE RequirementTabs ON FormGroups
 
 INTERFACE RequirementAll : I[Requirement] cRud BOX <FORM showSubOnNoRecords>
     [ "Status"    : status   cRud
     , "Reviewers" : reviewer cRud
     ]
+INTERFACE RequirementAll ON FormGroups
 
 API NewRequirement : I[Requirement] CRuD BOX
     [ "status" : status cRUd ]
+INTERFACE NewRequirement ON FormGroups
 
-ENDCONTEXT

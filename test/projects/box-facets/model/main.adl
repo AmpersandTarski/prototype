@@ -98,6 +98,8 @@ POPULATION reported CONTAINS
 VIEW Ticket : Ticket(title)
 VIEW Team   : Team(teamName)
 
+ENDCONTEXT
+
 -- Every box item is a facet: the kind of filter follows the item's TType.
 -- The Team item has a sub-box, so its Lead and Size are facets too (recursion).
 -- Secret (PASSWORD) is never a facet.
@@ -119,6 +121,7 @@ INTERFACE Tickets : "_SESSION";V[SESSION*Ticket] cRud BOX<FACETS sortable sortBy
       , "Size" : teamSize           cRud
       ]
   ]
+INTERFACE Tickets ON BoxFacets
 
 -- Named facets in a chosen order, a facet on a sub-item (Team.Lead), and a
 -- facet that is no table column (facetOnly="Tags"). hideOnNoRecords looks at all rows
@@ -132,6 +135,7 @@ INTERFACE TicketsByTeam : "_SESSION";V[SESSION*Ticket] cRud BOX<FACETS facets="S
       [ "Lead" : lead               cRud
       ]
   ]
+INTERFACE TicketsByTeam ON BoxFacets
 
 -- facetKind: an ALPHANUMERIC item with dates as text becomes a date tree, and an
 -- INTEGER with few values a range.
@@ -140,6 +144,7 @@ INTERFACE TicketsReported : "_SESSION";V[SESSION*Ticket] cRud BOX<FACETS facets=
   , "Reported" : reported cRud
   , "Priority" : priority cRud
   ]
+INTERFACE TicketsReported ON BoxFacets
 
 -- The dense stand as the modeller's choice (DesignChoices OK-26): one line per row, under a
 -- header that stays, with a switch for the user.
@@ -149,18 +154,21 @@ INTERFACE TicketsCompact : "_SESSION";V[SESSION*Ticket] cRud BOX<FACETS compact 
   , "Summary"  : summary  cRud
   , "Notes"    : notes    cRud
   ]
+INTERFACE TicketsCompact ON BoxFacets
 
 -- A plain TABLE that creates rows: a created row stands once in the list (the sync
 -- after the POST already appends it).
 INTERFACE NewTickets : "_SESSION";V[SESSION*Ticket] CRud BOX<TABLE>
   [ "Title" : title cRUd
   ]
+INTERFACE NewTickets ON BoxFacets
 
 -- The way to the teams.
 INTERFACE Teams : "_SESSION";V[SESSION*Team] cRud BOX<TABLE>
   [ "Team" : I cRud LINKTO INTERFACE TeamDetail
   , "Lead" : lead cRud
   ]
+INTERFACE Teams ON BoxFacets
 
 -- A FACETS box inside a FORM: the component locates its box below the root.
 INTERFACE TeamDetail : I[Team] cRud BOX<FORM>
@@ -171,11 +179,12 @@ INTERFACE TeamDetail : I[Team] cRud BOX<FORM>
       , "Priority" : priority cRud
       ]
   ]
+INTERFACE TeamDetail ON BoxFacets
 
 INTERFACE TicketDetail : I[Ticket] cRud BOX<FORM>
   [ "Title"  : title  cRud
   , "Status" : status cRud
   , "Team"   : team   cRud
   ]
+INTERFACE TicketDetail ON BoxFacets
 
-ENDCONTEXT

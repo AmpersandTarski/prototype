@@ -6,8 +6,10 @@ See test/projects/privacy-and-cookies/README.md.+}
 REPRESENT Note TYPE ALPHANUMERIC
 RELATION sessionNote[SESSION*Note] [UNI]
 
+ENDCONTEXT
+
 INTERFACE Notes: "_SESSION"[SESSION] cRud BOX<FORM>
    [ "Note" : sessionNote cRUd
    ]
+INTERFACE Notes ON PrivacyAndCookies
 
-ENDCONTEXT
