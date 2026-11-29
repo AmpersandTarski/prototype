@@ -1,0 +1,19 @@
+CONTEXT Office INCLUDES Registry FROM "registry.adl"
+CONTEXT Office IN ENGLISH
+PURPOSE CONTEXT Office
+{+ The office of the managers reads the register of persons and keeps notes of its own.
+Two front-ends talk to two back-ends: the desk of the clerks to Registry, the board of the managers to Office. +}
+
+REPRESENT Note TYPE ALPHANUMERIC
+RELATION note[Registry.Person*Note] [UNI]
+
+ENDCONTEXT
+
+INTERFACE Notes : "_SESSION";V[SESSION*Registry.Person] cRud BOX<TABLE>
+   [ "name" : Registry.name cRud
+   , "note" : note cRUd
+   ]
+INTERFACE Notes ON Office FOR Manager
+
+-- The board of the managers: the interfaces of Office for a manager.
+FRONTEND Board ON Office FOR Manager

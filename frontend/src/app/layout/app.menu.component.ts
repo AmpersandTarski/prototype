@@ -225,7 +225,12 @@ export class AppMenuComponent
           break;
         }
         default: {
-          // Direct link to interface
+          // Direct link to interface. A front-end of a system (FRONTEND in Ampersand 6) has the
+          // interfaces of its roles only, while its back-end lists every interface of the session's
+          // roles; an interface without a route in this front-end gets no menu item (OK-37).
+          if (this.interfaceRouteMap[nav.ifc ?? ''] == null) {
+            break;
+          }
           menuItem = {
             id: nav.id,
             label: nav.label,
@@ -303,7 +308,12 @@ export class AppMenuComponent
       if (ifc.resourceType === 'SESSION' || ifc.resourceType === 'ONE') {
         return;
       }
-      const link = (this.interfaceRouteMap[ifc.id] ?? '') + '/' + uuidv4();
+      // An interface without a route in this front-end gets no button (OK-37)
+      const route = this.interfaceRouteMap[ifc.id];
+      if (route == null) {
+        return;
+      }
+      const link = route + '/' + uuidv4();
       items.push({
         id: ifc.id,
         label: addBtn.label,

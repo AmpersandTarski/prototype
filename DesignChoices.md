@@ -1063,6 +1063,43 @@ Technisch: `MysqlDB::setContextDatabases`, `resolveContextDatabases`, `addAtom`,
 `isTableOfOtherContext`, `copyAtomsToGeneralization`; `Transaction::restoreClassifications`; the
 scenarios `diamond`, `migration` and `shared-database` in `test/multi-context`.
 
+---
+
+**A front-end shows a link to an interface only when it has a route for that interface**
+OK-37 · geldig · 2026-11-29 · herkomst: Ampersand v6.0.0 (the statement `FRONTEND`, DC-24 of Ampersand), the scenario `frontends` in `test/multi-context`
+
+A menu item, a button in the section "New" and a link in the dropdown of an atom (`app-ifcs-dropdown`)
+point to an interface that has a route in `INTERFACE_ROUTE_MAP`, the map of the interfaces that this
+front-end contains. An interface that the back-end lists without such a route has no menu item, button
+or link in this front-end. The search page already worked that way.
+
+Overwegingen:
+
+1. The purpose is that a front-end of a system shows only what it can open. Since Ampersand 6 a back-end
+   can have several front-ends, and `ampersand proto --for-frontend <name>` generates the interfaces of
+   one front-end: those for its roles and those without `FOR`. The back-end lists every interface of the
+   roles that are active in the session, in the navbar and in `_ifcs_`.
+2. Measured in the scenario `frontends`: the front-end Desk of the clerks contains `People` and
+   `Staffroom`. With the role Manager active, the navbar that Desk passes on from Registry lists `Census`
+   as well. The menu then had an item for `Census` whose link was `[undefined]`, and the dropdown of an
+   atom led to `/`.
+3. The route map is part of the generated front-end, so the decision needs no new information from the
+   back-end, and a front-end with every interface of its back-end shows what it showed before.
+4. Rejected: a back-end that knows its front-ends and filters the navbar per front-end. The back-end would
+   need to know from which front-end a request comes, and two front-ends share its sessions.
+5. Rejected: leaving the item in the menu with a message that this front-end does not offer it. A user of
+   the desk has nothing to do with the interfaces of another front-end.
+
+Impact op de specificatie: none. Which interfaces a front-end offers follows from the statement
+`FRONTEND <name> ON <context> FOR <roles>`.
+
+Impact in productie: a front-end that `ampersand deploy` generates for a `FRONTEND` statement shows only
+the interfaces it contains. The application of a database, which contains every interface of its
+back-end, shows what it showed before.
+
+Technisch: `AppMenuComponent.menuItemsFrom` and `newSection`, `IfcsDropdownComponent.filteredIfcs`;
+the test in `app.menu.component.spec.ts`.
+
 **The Dockerfile pins the PHP patch release, so that every release of the framework states which PHP it carries**
 OK-28 · geldig · 2026-10-21 · herkomst: Stef, 21 October 2026 (the PHP leak CVE-2026-109618 and CVE-2026-109619; "bouw met tag php-8.3.36"), v2.18.1
 
