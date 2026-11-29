@@ -59,6 +59,15 @@ Raakt een wijziging de Markdown-editor of zijn pakketten (`@milkdown/*`, `node-d
 
 De runner compileert het model in je werkkopie: ná een run staan in `backend/generics/` en `html/` de bestanden van het laatst gedraaide project (allebei gitignored). Draai `./generate.sh <project>` om je dev-stack terug te zetten op het project waaraan je werkt.
 
+### Worktrees opruimen
+
+Een worktree van deze repository kan in gebruik zijn bij een andere sessie, ook als zijn tak al in `main` zit.
+Op 27 november 2026 vroeg Stef naar de vele workspaces van deze repository en schreef: "Ja, ruim op."
+De sessie verwijderde daarop ook `~/git/PrototypeFramework-mariadb123`, met `git worktree remove` en `rm -r -f`, terwijl de sessie van prototype#555 daarin werkte.
+Stef: "De sessie van #555 heeft zichzelf herpakt en begint opnieuw, dus dat is geen ramp. Het is alleen jammer van de tokens."
+Daarom ruimt `opruimen.sh` (in `~/.local/bin`, afspraak in `werkwijze/Branches.md` van de Werkplaats) de worktrees op, eerst zonder `--ruim` om te zien wat het wil doen en daarna met `--ruim`.
+Het script laat een worktree staan waarvan de tak commits heeft die niet in `main` staan, of die zonder merge-commit in `main` kwam en korter dan 72 uur geleden nog gebruikt is; een eigen lus met `git worktree remove` of `rm` kent die toetsen niet.
+
 ## 3. Base Image Bouwen (Voor linux/amd64)
 Het base image (`ampersandtarski/prototype-framework:local`) wordt gebruikt in `FROM` statements van alle test- en klantprojecten.
 **ALTIJD bouwen voor `linux/amd64`**, ook op Apple Silicon:
