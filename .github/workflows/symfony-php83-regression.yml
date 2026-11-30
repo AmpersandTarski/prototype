@@ -15,9 +15,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ matrix.revision }}
-      - name: Diagnose hello-world
+      - run: npm ci --prefix test
+      - name: Run full regression suite
         run: |
+          install -d -m 0777 data
+          docker compose -f test/runtime-stack.compose.yaml build prototype
+          docker compose -f test/runtime-stack.compose.yaml run --rm --no-deps --entrypoint php prototype -v
           sed -i '/composer install --no-interaction --no-progress/{n;s|>/dev/null 2>\&1||;}' test/run-regression.sh
           sed -i 's/curl -sS -f /curl -sS --fail-with-body /' test/run-regression.sh
           sed -i '/installer failed (curl exit/a\    docker logs "reg-$project-prototype" 2>\&1 | tail -40' test/run-regression.sh
-          bash test/run-regression.sh hello-world
+          bash test/run-regression.sh all
