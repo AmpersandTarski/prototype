@@ -719,8 +719,9 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
 
         // A generalization can have a table of its own: that is the case when another context owns it,
         // because the population of a concept is stored in the database of its owner.
-        // Every atom of a concept is an atom of its generalizations, so the atom is stored there as well.
-        foreach ($this->tablesOfOtherConcepts($atom->concept->getGeneralizations(), $conceptTableInfo) as $table) {
+        // Every atom of a concept is an atom of its generalizations, so the atom is stored there as well,
+        // in the tables of the generalizations that this application restores (OK-38).
+        foreach ($this->tablesOfOtherConcepts($atom->concept->getRestoredGeneralizations(), $conceptTableInfo) as $table) {
             if (isset($done[$table->getName()])) {
                 continue;
             }
@@ -916,8 +917,9 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
         foreach ($atom->concept->getConceptTables() as $table) {
             $tables[$table->getName()] = [$table->getName(), $table->getFirstCol()->getName()];
         }
-        // the tables of generalizations that another context owns (see addAtom): the atom leaves them too
-        foreach ($atom->concept->getGeneralizations() as $genConcept) {
+        // the tables of generalizations that another context owns (see addAtom): the atom leaves them too,
+        // where this application restores the classification (OK-38)
+        foreach ($atom->concept->getRestoredGeneralizations() as $genConcept) {
             if ($genConcept->hasConceptTable()) {
                 $genTable = $genConcept->getConceptTableInfo();
                 $tables[$genTable->getName()] ??= [$genTable->getName(), $genTable->getFirstCol()->getName()];

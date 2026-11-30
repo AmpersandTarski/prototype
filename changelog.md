@@ -12,14 +12,14 @@ Additional labels for pre-release and build metadata are available as extensions
 
 ## Unreleased
 
-* **Ships with Ampersand compiler v6.0.0, and accepts no compiler below 6 (`compiler-version.txt`: `>=6.0.0`).**
+* **Ships with Ampersand compiler v6.1.0, and accepts no compiler below 6.1.0 (`compiler-version.txt`).**
+  This is a major release, because a script in the syntax of Ampersand 5 no longer compiles on this image.
   Ampersand 6 changes the syntax of interfaces: an interface stands outside every `CONTEXT` block, and its
   declaration is separate from its use, `INTERFACE Plots ON Garden FOR Volunteer`. A script with an interface
   inside a block no longer compiles, so every project that builds on this image rewrites its scripts once with
-  `scripts/interfaces-outside-contexts.py` from the Ampersand repository (tag v6.0.0). That script rewrote the
-  126 interfaces in the 30 scripts of this repository. The files that the compiler generates for the framework
-  are the same as under v5.15.0, apart from version lines and source paths, so the framework code needed no
-  change for them.
+  `scripts/interfaces-outside-contexts.py` from the Ampersand repository. That script rewrote the
+  126 interfaces in the 30 scripts of this repository. A project that pins an older image in its Dockerfile,
+  such as FC5, keeps working until it moves to this one.
 * **A system that `ampersand deploy` generates runs on this image, front-ends included.** Ampersand 6 writes a
   compose file with an application per database, a web server per `FRONTEND` statement that serves the
   interfaces of that front-end and passes `/api/` on to its back-end, and a database user per back-end with
@@ -33,6 +33,12 @@ Additional labels for pre-release and build metadata are available as extensions
   every interface of the session's active roles, and a front-end of a system contains only those of its own
   roles. A menu item, a button under "New" and a link in the dropdown of an atom no longer point to a route
   that the front-end lacks; before, the menu item had no target and the link led to `/`.
+* **An application restores only the classifications that a context on its own database states (OK-38,
+  Ampersand#1776).** It stores every atom of a concept in the table of a generalization of another context
+  only for the generalizations that `concepts.json` lists under `restoredGeneralizations`, which compiler 6.1.0
+  writes. Before, it did so for every generalization, also for a classification between two concepts of a
+  database that it only reads; under the database user of `ampersand deploy` the installation of such an
+  application answered 500, as in the scenario `shared-database`. In a script of one context nothing changes.
 * **The framework expects MariaDB 12.3 (#555).** Every compose file and test stack of the framework
   runs `mariadb:12.3`, the long-term-support release, maintained until 2029; MariaDB 10.6 left
   community maintenance on 6 July 2026. On 10.6 and 10.11 a join with a materialised union or
