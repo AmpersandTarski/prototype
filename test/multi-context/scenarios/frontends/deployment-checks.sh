@@ -12,4 +12,6 @@ registry_db="$(jq -r '.contexts[] | select(.service == "registry") | .defaultDat
 office_db="$(jq -r '.contexts[] | select(.service == "office") | .defaultDatabase' "$out/system.json")"
 expect "the user of Office reads the database of Registry" "allowed" "$(as office "SELECT COUNT(*) FROM \`$registry_db\`.\`person\`")"
 expect "the user of Office cannot write the database of Registry" "refused" "$(as office "DELETE FROM \`$registry_db\`.\`person\`")"
-expect "the user of Registry cannot read the database of Office" "refused" "$(as registry "SELECT 1 FROM \`$office_db\`.\`__all_signals__\` LIMIT 1")"
+# A user without any right on a database cannot open it; the administrator can, so the check can fail.
+expect "the administrator opens the database of Office" "allowed" "$(compose exec -T db mariadb -uroot -pampersand -e "USE \`$office_db\`" </dev/null >/dev/null 2>&1 && echo allowed || echo refused)"
+expect "the user of Registry cannot open the database of Office" "refused" "$(as registry "USE \`$office_db\`")"
