@@ -6,13 +6,18 @@ permissions:
   contents: read
 jobs:
   runtime:
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [011039cc770d5af08e20431258108e61bfc43625, 1d1ac44ea177c8fb0cf7a1e559f8a8aab6defac7]
     runs-on: ubuntu-latest
-    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
-      - run: npm ci --prefix test
-      - name: Verify container PHP and run every project
+        with:
+          ref: ${{ matrix.revision }}
+      - name: Diagnose hello-world
         run: |
-          docker compose -f test/runtime-stack.compose.yaml build prototype
-          docker run --rm --entrypoint php "$(docker compose -f test/runtime-stack.compose.yaml images -q prototype || true)" -v || docker compose -f test/runtime-stack.compose.yaml run --rm --no-deps --entrypoint php prototype -v
-          bash test/run-regression.sh all
+          sed -i '/composer install --no-interaction --no-progress/{n;s|>/dev/null 2>\&1||;}' test/run-regression.sh
+          sed -i 's/curl -sS -f /curl -sS --fail-with-body /' test/run-regression.sh
+          sed -i '/installer failed (curl exit/a\    docker logs "reg-$project-prototype" 2>\&1 | tail -40' test/run-regression.sh
+          bash test/run-regression.sh hello-world
