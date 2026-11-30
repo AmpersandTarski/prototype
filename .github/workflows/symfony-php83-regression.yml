@@ -1,0 +1,18 @@
+name: Symfony PHP 8.3 runtime regression
+on:
+  push:
+    branches: [test/symfony-php83-regression]
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci --prefix test
+      - name: Verify container PHP and run every project
+        run: |
+          docker compose -f test/runtime-stack.compose.yaml build prototype
+          docker run --rm --entrypoint php "$(docker compose -f test/runtime-stack.compose.yaml images -q prototype || true)" -v || docker compose -f test/runtime-stack.compose.yaml run --rm --no-deps --entrypoint php prototype -v
+          bash test/run-regression.sh all
