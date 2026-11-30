@@ -15,6 +15,7 @@
   Op 28 november 2026 schreef hij: "Waarom negeer je mijn bevel om dit af te maken voor zo'n onbenullige vraag. Je moet het gewoon oplossen!"
   De onderhouder van het framework kiest zelf wanneer de keuze binnen het framework valt, legt de afweging vast in `DesignChoices.md` en noemt de keuze in het verslag.
   Een merge naar main, een release en wat onomkeerbaar is of buiten het framework valt, gaan wel naar Stef.
+  Voor deze beslissingen geldt een expliciet akkoord van Han Joosten (`@hanjoosten`) ook als akkoord van Stef.
 - **Een UX-idee bouw je op een concrete vraag; zonder vraag rust het in zijn issue.**
   Op 23 oktober 2026 vroeg een sessie naar het datagrid uit de UX-verkenning van 29 september 2026.
   Stef: "Nee, laat het datagrid maar rusten. Daar is op dit moment geen concrete vraag naar. Je mag wel het issue #1166 bijwerken en verfijnen met dit soort onderzoeksresultaten."
