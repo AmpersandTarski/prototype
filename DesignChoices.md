@@ -1110,7 +1110,7 @@ only for the generalizations that `concepts.json` lists under `restoredGeneraliz
 there the generalizations that a classification stated by a context on the database of this application
 reaches; in a script of one context these are all generalizations. The list governs the restoration before
 the rules are evaluated, the addition of an atom and its deletion. Without the list, from a compiler before
-6.1.0, the application takes every generalization, as before.
+6.1.1, the application takes every generalization, as before.
 
 Overwegingen:
 

@@ -35,7 +35,7 @@ The database server gives every back-end the user and the rights of the generate
 The runner checks that every application answers and has its database,
 and that every front-end serves its index on every route and passes `/api/` on to its back-end, keeping one session over two requests.
 A scenario adds checks of its own in `deployment-checks.sh`, which can use `expect`, `port_of <service>`, `compose` and `bundle <front-end>` (the JavaScript of a front-end).
-The generated Dockerfiles compile inside the image, so its compiler has to be Ampersand 6 or later.
+The generated Dockerfiles compile inside the image, so its compiler has to be Ampersand 6.1.1 or later.
 
 ## Scenarios
 

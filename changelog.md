@@ -12,7 +12,7 @@ Additional labels for pre-release and build metadata are available as extensions
 
 ## Unreleased
 
-* **Ships with Ampersand compiler v6.1.0, and accepts no compiler below 6.1.0 (`compiler-version.txt`).**
+* **Ships with Ampersand compiler v6.1.1, and accepts no compiler below 6.1.1 (`compiler-version.txt`).**
   This is a major release, because a script in the syntax of Ampersand 5 no longer compiles on this image.
   Ampersand 6 changes the syntax of interfaces: an interface stands outside every `CONTEXT` block, and its
   declaration is separate from its use, `INTERFACE Plots ON Garden FOR Volunteer`. A script with an interface
@@ -35,7 +35,7 @@ Additional labels for pre-release and build metadata are available as extensions
   that the front-end lacks; before, the menu item had no target and the link led to `/`.
 * **An application restores only the classifications that a context on its own database states (OK-38,
   Ampersand#1776).** It stores every atom of a concept in the table of a generalization of another context
-  only for the generalizations that `concepts.json` lists under `restoredGeneralizations`, which compiler 6.1.0
+  only for the generalizations that `concepts.json` lists under `restoredGeneralizations`, which compiler 6.1.1
   writes. Before, it did so for every generalization, also for a classification between two concepts of a
   database that it only reads; under the database user of `ampersand deploy` the installation of such an
   application answered 500, as in the scenario `shared-database`. In a script of one context nothing changes.

@@ -25,8 +25,8 @@ The output directory holds a compose file with one MariaDB server and three kind
 ## What the framework image provides
 
 The generated Dockerfiles build on the image that the variable `FRAMEWORK_IMAGE` names, and `ampersandtarski/prototype-framework:latest` when it is not set.
-Its compiler compiles the scripts inside the image, so the image has to contain Ampersand 6 or later; this framework accepts compiler 6.0.0 and later (`backend/generics/compiler-version.txt`).
-Set `FRAMEWORK_IMAGE` in `.env` to a released version, such as `ampersandtarski/prototype-framework:v<version>`, so that a rebuild gives the same application.
+Its compiler compiles the scripts inside the image, so the image has to contain Ampersand 6.1.1 or later; this framework accepts compiler 6.1.1 and later (`backend/generics/compiler-version.txt`).
+Set `FRAMEWORK_IMAGE` in `.env` to a released version, such as `ampersandtarski/prototype-framework:v3.0.0`, so that a rebuild gives the same application.
 
 A back-end reads its configuration from the environment that the compose file gives it.
 
