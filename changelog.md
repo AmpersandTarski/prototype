@@ -10,7 +10,7 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
-## Unreleased
+## v2.26.0 (1 December 2026)
 
 * **The framework expects MariaDB 12.3 (#555).** Every compose file and test stack of the framework
   runs `mariadb:12.3`, the long-term-support release, maintained until 2029; MariaDB 10.6 left
