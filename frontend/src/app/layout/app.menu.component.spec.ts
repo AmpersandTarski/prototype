@@ -104,6 +104,45 @@ describe('AppMenuComponent', () => {
     ]);
   });
 
+  // A front-end of a system (FRONTEND in Ampersand 6) has the interfaces of its roles only,
+  // while its back-end lists every interface of the session's roles (OK-37).
+  it('leaves out the interfaces and New buttons that this front-end has no route for', () => {
+    const wider = {
+      ...navbar,
+      navs: [
+        ...navbar.navs,
+        {
+          id: 'Census',
+          label: 'Census',
+          parent: 'MainMenu',
+          ifc: 'Census',
+          url: null,
+          seqNr: 3,
+        },
+      ],
+      new: [
+        ...(navbar.new ?? []),
+        {
+          label: 'Count',
+          ifcs: [
+            { id: 'Count', label: 'Count', link: '', resourceType: 'Count' },
+          ],
+        },
+      ],
+    } as unknown as Navbar;
+    const component = menu();
+    component.ngOnInit();
+    pending.forEach((answer) => {
+      answer.next(wider);
+      answer.complete();
+    });
+    expect(labels(component.model[1].items ?? [])).toEqual([
+      'Claims',
+      'Issues',
+    ]);
+    expect(labels(component.model[0].items ?? [])).toEqual(['Claim']);
+  });
+
   it('shows the menu root and the New section once after refreshes that overlap', () => {
     const component = menu();
     component.ngOnInit();

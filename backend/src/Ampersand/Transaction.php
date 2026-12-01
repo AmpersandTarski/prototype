@@ -263,6 +263,10 @@ class Transaction
      * kept by storing S and G in one table. This application keeps it instead: it stores every atom
      * of S in the table of G as well. The application that owns S does not know of the classification,
      * so its new atoms are brought across here, before the rules are evaluated.
+     *
+     * Only the application of the database of the context that states the classification keeps it
+     * (OK-38): a context that merely reads the databases of S and G leaves it to that application,
+     * and may lack the right to write there.
      */
     protected function restoreClassifications(): void
     {
@@ -270,7 +274,7 @@ class Transaction
             if (!$specific->hasConceptTable()) {
                 continue;
             }
-            foreach ($specific->getGeneralizations() as $generic) {
+            foreach ($specific->getRestoredGeneralizations() as $generic) {
                 if (!$generic->hasConceptTable()
                     || $generic->getConceptTableInfo()->getName() === $specific->getConceptTableInfo()->getName()
                 ) {

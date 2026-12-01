@@ -107,7 +107,16 @@ class Concept
      * @var string[]
      */
     private array $generalizations = [];
-    
+
+    /**
+     * List of concepts (name) of the generalizations in whose table this application stores every atom of
+     * this concept: those that a classification stated by a context on its own database reaches (OK-38,
+     * Ampersand#1776). A classification that a context on another database states is restored there.
+     *
+     * @var string[]
+     */
+    private array $restoredGeneralizations = [];
+
     /**
      * List of concepts (name) that are direct generalizations of this concept
      *
@@ -199,6 +208,8 @@ class Concept
         
         $this->specializations = (array)$conceptDef['specializations'];
         $this->generalizations = (array)$conceptDef['generalizations'];
+        // A compiler before 6.1.0 writes no list; in a script of one context every classification is its own.
+        $this->restoredGeneralizations = (array)($conceptDef['restoredGeneralizations'] ?? $conceptDef['generalizations']);
         $this->directSpecs = (array)$conceptDef['directSpecs'];
         $this->directGens = (array)$conceptDef['directGens'];
         $this->interfaceIds = (array)$conceptDef['interfaces'];
@@ -390,7 +401,21 @@ class Concept
         }
         return $returnArr;
     }
-    
+
+    /**
+     * The generalizations in whose table this application stores every atom of this concept (OK-38)
+     *
+     * @return \Ampersand\Core\Concept[]
+     */
+    public function getRestoredGeneralizations(): array
+    {
+        $returnArr = [];
+        foreach ($this->restoredGeneralizations as $conceptName) {
+            $returnArr[$conceptName] = $this->app->getModel()->getConcept($conceptName);
+        }
+        return $returnArr;
+    }
+
     /**
      * Array of all concepts of which this concept is a generalization including the concept itself.
      *

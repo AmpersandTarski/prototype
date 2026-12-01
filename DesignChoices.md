@@ -1063,6 +1063,83 @@ Technisch: `MysqlDB::setContextDatabases`, `resolveContextDatabases`, `addAtom`,
 `isTableOfOtherContext`, `copyAtomsToGeneralization`; `Transaction::restoreClassifications`; the
 scenarios `diamond`, `migration` and `shared-database` in `test/multi-context`.
 
+---
+
+**A front-end shows a link to an interface only when it has a route for that interface**
+OK-37 · geldig · 2026-11-29 · herkomst: Ampersand v6.0.0 (the statement `FRONTEND`, DC-24 of Ampersand), the scenario `frontends` in `test/multi-context`
+
+A menu item, a button in the section "New" and a link in the dropdown of an atom (`app-ifcs-dropdown`)
+point to an interface that has a route in `INTERFACE_ROUTE_MAP`, the map of the interfaces that this
+front-end contains. An interface that the back-end lists without such a route has no menu item, button
+or link in this front-end. The search page already worked that way.
+
+Overwegingen:
+
+1. The purpose is that a front-end of a system shows only what it can open. Since Ampersand 6 a back-end
+   can have several front-ends, and `ampersand proto --for-frontend <name>` generates the interfaces of
+   one front-end: those for its roles and those without `FOR`. The back-end lists every interface of the
+   roles that are active in the session, in the navbar and in `_ifcs_`.
+2. Measured in the scenario `frontends`: the front-end Desk of the clerks contains `People` and
+   `Staffroom`. With the role Manager active, the navbar that Desk passes on from Registry lists `Census`
+   as well. The menu then had an item for `Census` whose link was `[undefined]`, and the dropdown of an
+   atom led to `/`.
+3. The route map is part of the generated front-end, so the decision needs no new information from the
+   back-end, and a front-end with every interface of its back-end shows what it showed before.
+4. Rejected: a back-end that knows its front-ends and filters the navbar per front-end. The back-end would
+   need to know from which front-end a request comes, and two front-ends share its sessions.
+5. Rejected: leaving the item in the menu with a message that this front-end does not offer it. A user of
+   the desk has nothing to do with the interfaces of another front-end.
+
+Impact op de specificatie: none. Which interfaces a front-end offers follows from the statement
+`FRONTEND <name> ON <context> FOR <roles>`.
+
+Impact in productie: a front-end that `ampersand deploy` generates for a `FRONTEND` statement shows only
+the interfaces it contains. The application of a database, which contains every interface of its
+back-end, shows what it showed before.
+
+Technisch: `AppMenuComponent.menuItemsFrom` and `newSection`, `IfcsDropdownComponent.filteredIfcs`;
+the test in `app.menu.component.spec.ts`.
+
+---
+
+**An application restores the classifications that a context on its own database states, and no others**
+OK-38 · geldig · 2026-11-30 · herkomst: Ampersand#1776, the deployment of the scenario `shared-database` under the database users of Ampersand 6, Stef Joosten (30 November 2026: compiler first, then the framework release)
+
+An application stores every atom of a concept in the table of a generalization that has a table of its own
+only for the generalizations that `concepts.json` lists under `restoredGeneralizations`. The compiler lists
+there the generalizations that a classification stated by a context on the database of this application
+reaches; in a script of one context these are all generalizations. The list governs the restoration before
+the rules are evaluated, the addition of an atom and its deletion. Without the list, from a compiler before
+6.1.1, the application takes every generalization, as before.
+
+Overwegingen:
+
+1. The purpose is that an application writes the database of another context only where the semantics
+   allows it: where a context on its own database states a classification whose generic concept belongs to
+   that context (OK-27, and `memorybank/multi-context/database-rights.md` in the Ampersand repository).
+2. Measured in the scenario `shared-database`: School, on the database Campus, states
+   `CLASSIFY Library.Member ISA Person`, and Town reads Campus. Town restored the classification as well, and
+   under the database user that `ampersand deploy` gives Town, with `SELECT` on Campus only, its installation
+   answered 500 (error 1356). The application of Campus restores it already.
+3. The generated files of Town were identical whether Town or School stated the classification, so the fact
+   has to come from the compiler, which knows from which context every statement comes.
+4. Rejected: deciding from the location of the tables, for instance skipping a classification whose two
+   concepts belong to one other database. A context may state such a classification, as the migration context
+   does for the two versions of Kurk, and then it has to restore it.
+5. Rejected: skipping a classification when the database refuses the write. That turns a missing right into
+   silence: the migration would copy nothing and report success.
+6. Rejected: reading the rights of the database user from the server. The behaviour would then depend on the
+   deployment instead of the script, and a deployment with too few rights would fail without a message.
+
+Impact op de specificatie: none. Which classifications a context states follows from its `CLASSIFY` statements.
+
+Impact in productie: an application that reads a database of other contexts installs under the rights that
+`ampersand deploy` generates. In a script of one context nothing changes.
+
+Technisch: `Concept::getRestoredGeneralizations`, `Transaction::restoreClassifications`, `MysqlDB::addAtom`
+and `deleteFromSpecializationTables`; in Ampersand the metadata `multicontext.classify` (`flattenSystem`),
+the field `restoredGeneralizations` in `concepts.json` and `writtenDatabases` of `ampersand deploy`.
+
 **The Dockerfile pins the PHP patch release, so that every release of the framework states which PHP it carries**
 OK-28 · geldig · 2026-10-21 · herkomst: Stef, 21 October 2026 (the PHP leak CVE-2026-109618 and CVE-2026-109619; "bouw met tag php-8.3.36"), v2.18.1
 

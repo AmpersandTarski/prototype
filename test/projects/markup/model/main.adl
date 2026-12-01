@@ -44,40 +44,6 @@ POPULATION textFormat CONTAINS
 POPULATION explanation CONTAINS
   [ ("n1", "An *explanation* in **Markdown**") ]
 
--- The format in the box header, the same for every row.
-INTERFACE StaticNotes : "_SESSION";V[SESSION*Note] cRud BOX <TABLE>
-  [ "title" : title
-  , "body"  : I BOX <MARKUP MARKDOWN> [ "body" : body ]
-  ]
-
--- The format per row, from a relation on the note; MARKDOWN when the note has none.
-INTERFACE DynamicNotes : "_SESSION";V[SESSION*Note] cRud BOX <TABLE>
-  [ "title" : title
-  , "body"  : I BOX <MARKUP MARKDOWN formatFrom="fmt"> [ "body" : body, "fmt" : bodyFormat ]
-  ]
-
--- The format per row, from a relation on the text itself; TEXT when the text has none.
-INTERFACE FormatOnText : "_SESSION";V[SESSION*Note] cRud BOX <TABLE>
-  [ "title" : title
-  , "body"  : I BOX <MARKUP formatFrom="fmt"> [ "body" : body, "fmt" : body;textFormat ]
-  ]
-
--- Labels above the texts, in a FORM.
-INTERFACE LabelledNote : I[Note] cRud BOX <FORM>
-  [ "texts" : I BOX <MARKUP MARKDOWN showLabels> [ "Body" : body, "Explanation" : explanation ]
-  ]
-
--- The route per concept: Concept-Explanation.html (copied in by the spec) formats every
--- Explanation, for reading; with update rights the field is the text area.
-INTERFACE Explanations : "_SESSION";V[SESSION*Note] cRud BOX <TABLE>
-  [ "title"       : title
-  , "explanation" : explanation
-  ]
-
-INTERFACE EditExplanation : I[Note] cRud BOX <FORM>
-  [ "explanation" : explanation cRUd
-  ]
-
 -- The Markdown editor (DesignChoices OK-35). Concept-Explanation.html shows an Explanation as
 -- MARKDOWN, Concept-Readme.html a Readme as GFM and Concept-Texsource.html a Texsource as LATEX;
 -- the spec copies all three into the template folder.
@@ -153,12 +119,55 @@ POPULATION sampleTex CONTAINS
 POPULATION sampleRemark CONTAINS
   [ ("e1", "A remark.") ]
 
+ENDCONTEXT
+
+-- The format in the box header, the same for every row.
+INTERFACE StaticNotes : "_SESSION";V[SESSION*Note] cRud BOX <TABLE>
+  [ "title" : title
+  , "body"  : I BOX <MARKUP MARKDOWN> [ "body" : body ]
+  ]
+INTERFACE StaticNotes ON Markup
+
+-- The format per row, from a relation on the note; MARKDOWN when the note has none.
+INTERFACE DynamicNotes : "_SESSION";V[SESSION*Note] cRud BOX <TABLE>
+  [ "title" : title
+  , "body"  : I BOX <MARKUP MARKDOWN formatFrom="fmt"> [ "body" : body, "fmt" : bodyFormat ]
+  ]
+INTERFACE DynamicNotes ON Markup
+
+-- The format per row, from a relation on the text itself; TEXT when the text has none.
+INTERFACE FormatOnText : "_SESSION";V[SESSION*Note] cRud BOX <TABLE>
+  [ "title" : title
+  , "body"  : I BOX <MARKUP formatFrom="fmt"> [ "body" : body, "fmt" : body;textFormat ]
+  ]
+INTERFACE FormatOnText ON Markup
+
+-- Labels above the texts, in a FORM.
+INTERFACE LabelledNote : I[Note] cRud BOX <FORM>
+  [ "texts" : I BOX <MARKUP MARKDOWN showLabels> [ "Body" : body, "Explanation" : explanation ]
+  ]
+INTERFACE LabelledNote ON Markup
+
+-- The route per concept: Concept-Explanation.html (copied in by the spec) formats every
+-- Explanation, for reading; with update rights the field is the text area.
+INTERFACE Explanations : "_SESSION";V[SESSION*Note] cRud BOX <TABLE>
+  [ "title"       : title
+  , "explanation" : explanation
+  ]
+INTERFACE Explanations ON Markup
+
+INTERFACE EditExplanation : I[Note] cRud BOX <FORM>
+  [ "explanation" : explanation cRUd
+  ]
+INTERFACE EditExplanation ON Markup
+
 -- Every sample in the reading mode: no update rights, so every text is formatted HTML.
 INTERFACE ReadSamples : "_SESSION";V[SESSION*Sample] cRud BOX <TABLE>
   [ "sample" : I
   , "text"   : sampleText
   , "readme" : sampleReadme
   ]
+INTERFACE ReadSamples ON Markup
 
 -- Every sample in the editing mode: one editor per text.
 INTERFACE EditSamples : "_SESSION";V[SESSION*Sample] cRud BOX <TABLE>
@@ -166,6 +175,7 @@ INTERFACE EditSamples : "_SESSION";V[SESSION*Sample] cRud BOX <TABLE>
   , "text"   : sampleText cRUd
   , "readme" : sampleReadme cRUd
   ]
+INTERFACE EditSamples ON Markup
 
 -- One sample: the editor for Markdown, the text area for LaTeX and for a field with more texts.
 INTERFACE EditSample : I[Sample] cRud BOX <FORM>
@@ -173,4 +183,5 @@ INTERFACE EditSample : I[Sample] cRud BOX <FORM>
   , "tex"     : sampleTex cRUd
   , "remarks" : sampleRemark cRUd
   ]
-ENDCONTEXT
+INTERFACE EditSample ON Markup
+

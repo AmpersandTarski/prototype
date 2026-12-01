@@ -54,6 +54,8 @@ POPULATION Book CONTAINS [ "b1", "b2" ]
 POPULATION Film CONTAINS [ "f1" ]
 POPULATION itemKind CONTAINS [ ("b1", "Book"), ("b2", "Book"), ("f1", "Film") ]
 
+ENDCONTEXT
+
 -- Columns named after their target concept follow the rows; "Is about" keeps its label.
 INTERFACE Artefacts : "_SESSION";V[SESSION*Artefact] cRud BOX<FACETS>
   [ "Artefact" : I     cRud
@@ -61,20 +63,23 @@ INTERFACE Artefacts : "_SESSION";V[SESSION*Artefact] cRud BOX<FACETS>
   , "Title"    : title cRud
   , "Is about" : about cRud
   ]
+INTERFACE Artefacts ON SpecializationHeader
 
 INTERFACE Docs : "_SESSION";V[SESSION*Doc] cRud BOX<FACETS>
   [ "Doc"  : I       cRud
   , "Kind" : docKind cRud
   ]
+INTERFACE Docs ON SpecializationHeader
 
 INTERFACE Items : "_SESSION";V[SESSION*Item] cRud BOX<FACETS>
   [ "Item" : I        cRud
   , "Kind" : itemKind cRud
   ]
+INTERFACE Items ON SpecializationHeader
 
 -- The same column in a plain TABLE: only BOX<FACETS> uses _concepts_, so this one gets none.
 INTERFACE ArtefactTable : "_SESSION";V[SESSION*Artefact] cRud BOX<TABLE>
   [ "Artefact" : I cRud
   ]
+INTERFACE ArtefactTable ON SpecializationHeader
 
-ENDCONTEXT

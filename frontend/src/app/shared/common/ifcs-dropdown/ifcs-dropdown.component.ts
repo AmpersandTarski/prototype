@@ -87,7 +87,9 @@ export class IfcsDropdownComponent implements OnInit {
   }
 
   /**
-   * @returns only ifcs that don't point to the current page.
+   * @returns only ifcs that this front-end has a route for and that don't point to the current page.
+   * A front-end of a system (FRONTEND in Ampersand 6) has the interfaces of its roles only, while the
+   * back-end lists every interface of the session's roles in `_ifcs_` (OK-37).
    */
   filteredIfcs() {
     if (!this.resource || !this.resource._ifcs_) return [];
@@ -96,6 +98,7 @@ export class IfcsDropdownComponent implements OnInit {
       return [];
 
     return this.resource._ifcs_.filter((ifc) => {
+      if (!this.routeMap[ifc.id]) return false;
       const commands = this.getRouteCommands(ifc.id);
       const targetPath = commands.filter(Boolean).join('/');
       return document.location.pathname !== targetPath;

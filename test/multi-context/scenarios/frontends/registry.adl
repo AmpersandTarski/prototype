@@ -1,0 +1,30 @@
+CONTEXT Registry IN ENGLISH
+PURPOSE CONTEXT Registry
+{+ The register of persons. Clerks keep it, and managers count its persons.
+Clerks and managers are staff, so an interface for the staff is for both. +}
+
+REPRESENT Name TYPE ALPHANUMERIC
+RELATION name[Person*Name] [UNI]
+POPULATION name[Person*Name] CONTAINS [ ("p1", "Ann") ; ("p2", "Bob") ]
+
+ROLE Clerk, Manager ISA Staff
+
+ENDCONTEXT
+
+INTERFACE People : "_SESSION";V[SESSION*Person] cRud BOX<TABLE>
+   [ "name" : name cRUd
+   ]
+INTERFACE People ON Registry FOR Clerk
+
+INTERFACE Census : "_SESSION";V[SESSION*Person] cRud BOX<TABLE>
+   [ "name" : name cRud
+   ]
+INTERFACE Census ON Registry FOR Manager
+
+INTERFACE Staffroom : "_SESSION";V[SESSION*Person] cRud BOX<TABLE>
+   [ "name" : name cRud
+   ]
+INTERFACE Staffroom ON Registry FOR Staff
+
+-- The desk of the clerks: the interfaces of Registry for a clerk.
+FRONTEND Desk ON Registry FOR Clerk

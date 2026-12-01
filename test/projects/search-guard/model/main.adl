@@ -30,14 +30,17 @@ POPULATION accUserid CONTAINS [ ("alice", "alice") ]
 POPULATION accPassword CONTAINS [ ("alice", "secret123") ]
 POPULATION accIsActive CONTAINS [ ("alice", "alice") ]
 
+ENDCONTEXT
+
 --[Only a Caseworker can read dossiers]--
-INTERFACE Dossiers FOR Caseworker : I[Dossier] cRud BOX<TABLE>
+INTERFACE Dossiers : I[Dossier] cRud BOX<TABLE>
    [ "note" : dossierNote cRud
    ]
+INTERFACE Dossiers ON SearchGuard FOR Caseworker
 
 --[An anonymous landing page, so an anonymous session has an interface of its own]--
-INTERFACE Welcome FOR Anonymous : "_SESSION"[SESSION] cRud BOX<TABLE>
+INTERFACE Welcome : "_SESSION"[SESSION] cRud BOX<TABLE>
    [ "hello" : I cRud
    ]
+INTERFACE Welcome ON SearchGuard FOR Anonymous
 
-ENDCONTEXT

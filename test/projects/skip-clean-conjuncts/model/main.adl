@@ -31,13 +31,15 @@ RULE BookingNeedsName LABEL "Booking needs a guest name":
 MEANING "Every booking should get a guest name."
 VIOLATION (TXT "Booking ", SRC I, TXT " has no guest name yet.")
 
-INTERFACE Overview FOR Anonymous : "_SESSION"[SESSION] cRud BOX<FORM>
+POPULATION Booking CONTAINS [ "booking1", "booking2" ]
+
+ENDCONTEXT
+
+INTERFACE Overview : "_SESSION"[SESSION] cRud BOX<FORM>
   [ "Bookings" : allBookings CRUd BOX<TABLE>
       [ "Guest name" : guestName cRUd
       , "Confirmed"  : confirmed cRUd
       ]
   ]
+INTERFACE Overview ON SkipCleanConjuncts FOR Anonymous
 
-POPULATION Booking CONTAINS [ "booking1", "booking2" ]
-
-ENDCONTEXT

@@ -111,7 +111,8 @@ run_scenario() {
     local s out
     for s in $(jq -r '.installOrder[]' "$system"); do
       out="$(install "$s" "${1:-}")"
-      if ! printf '%s' "$out" | jq -e '.errors == [] or (.errors | not)' >/dev/null 2>&1; then
+      # A refused installation answers with an HTTP error, and its body holds `error` (the status) and `msg`.
+      if ! printf '%s' "$out" | jq -e '(.error | not) and (.errors == [] or (.errors | not))' >/dev/null 2>&1; then
         log "  FAIL  install $s"; printf '%s\n' "$out" | head -c 1500 | sed 's/^/        /'; failures=$((failures + 1))
       else
         log "  ok    install $s"

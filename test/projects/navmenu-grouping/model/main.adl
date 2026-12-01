@@ -24,39 +24,47 @@ RELATION sessionQuery[SESSION*Name] [UNI]
 ROLE User MAINTAINS AlwaysSatisfied
 RULE AlwaysSatisfied : I[Country] |- I[Country]
 
---[Task screens: SESSION as target concept -> stay top-level]--
-INTERFACE SearchRequirements LABEL "Search requirements" : "_SESSION"[SESSION] cRud BOX<FORM>
-    [ "Search" : sessionQuery cRUd
-    ]
-
-INTERFACE UpcomingRequirements LABEL "Upcoming requirements" : "_SESSION"[SESSION] cRud BOX<FORM>
-    [ "Query" : sessionQuery cRud
-    ]
-
---[Lists: domain concept as target -> grouped with menuGrouping=byType]--
-INTERFACE Countries : V[SESSION*Country] cRud BOX<TABLE>
-    [ "Name" : countryName cRUd
-    ]
-
-INTERFACE Organisms : V[SESSION*Organism] cRud BOX<TABLE>
-    [ "Name" : organismName cRUd
-    ]
-
-INTERFACE ProductForms LABEL "Product forms" : V[SESSION*Product] cRud BOX<TABLE>
-    [ "Name" : productName cRUd
-    ]
-
-INTERFACE Requirements : V[SESSION*Requirement] cRud BOX<TABLE>
-    [ "Name" : requirementName cRUd
-    ]
-
-INTERFACE Suppliers : V[SESSION*Supplier] cRud BOX<TABLE>
-    [ "Name" : supplierName cRUd
-    ]
-
 POPULATION countryName CONTAINS
     [ ("nl", "Netherlands")
     , ("be", "Belgium")
     ]
 
 ENDCONTEXT
+
+--[Task screens: SESSION as target concept -> stay top-level]--
+INTERFACE SearchRequirements LABEL "Search requirements" : "_SESSION"[SESSION] cRud BOX<FORM>
+    [ "Search" : sessionQuery cRUd
+    ]
+INTERFACE SearchRequirements ON NavMenuGrouping
+
+INTERFACE UpcomingRequirements LABEL "Upcoming requirements" : "_SESSION"[SESSION] cRud BOX<FORM>
+    [ "Query" : sessionQuery cRud
+    ]
+INTERFACE UpcomingRequirements ON NavMenuGrouping
+
+--[Lists: domain concept as target -> grouped with menuGrouping=byType]--
+INTERFACE Countries : V[SESSION*Country] cRud BOX<TABLE>
+    [ "Name" : countryName cRUd
+    ]
+INTERFACE Countries ON NavMenuGrouping
+
+INTERFACE Organisms : V[SESSION*Organism] cRud BOX<TABLE>
+    [ "Name" : organismName cRUd
+    ]
+INTERFACE Organisms ON NavMenuGrouping
+
+INTERFACE ProductForms LABEL "Product forms" : V[SESSION*Product] cRud BOX<TABLE>
+    [ "Name" : productName cRUd
+    ]
+INTERFACE ProductForms ON NavMenuGrouping
+
+INTERFACE Requirements : V[SESSION*Requirement] cRud BOX<TABLE>
+    [ "Name" : requirementName cRUd
+    ]
+INTERFACE Requirements ON NavMenuGrouping
+
+INTERFACE Suppliers : V[SESSION*Supplier] cRud BOX<TABLE>
+    [ "Name" : supplierName cRUd
+    ]
+INTERFACE Suppliers ON NavMenuGrouping
+

@@ -17,6 +17,8 @@ POPULATION taskName CONTAINS
 -- receives an empty UNI expression (null) — the regression case.
 POPULATION isCompleted CONTAINS [ ("task2", "task2") ]
 
+ENDCONTEXT
+
 --[ Main test interface - demonstrates all PROPBUTTON features ]--
 INTERFACE PropButtonDemo LABEL "PROPBUTTON Test Interface" : "_SESSION" ; V[SESSION*Task] cRud BOX<FORM>
   [ "Task Name" : taskName cRud
@@ -47,6 +49,7 @@ INTERFACE PropButtonDemo LABEL "PROPBUTTON Test Interface" : "_SESSION" ; V[SESS
           ]
       ]
   ]
+INTERFACE PropButtonDemo ON PropButtonTest
 
 --[ Simple task overview for visual verification ]--
 INTERFACE TaskOverview LABEL "Task Status Overview" : V[SESSION*Task] BOX<TABLE>
@@ -54,5 +57,5 @@ INTERFACE TaskOverview LABEL "Task Status Overview" : V[SESSION*Task] BOX<TABLE>
   , "Completed" : isCompleted
   , "Active" : isActive
   ]
+INTERFACE TaskOverview ON PropButtonTest
 
-ENDCONTEXT

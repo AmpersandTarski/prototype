@@ -112,6 +112,8 @@ RELATION normEenheid[Dekking*Eenheid]    [UNI]   -- DKG_NORM_EENHEID
 -- Sheet-titel == interface-label; kolomkop == leaf-label; kolom A == atoom-id van C.
 -- ═══════════════════════════════════════════════════════════════════════════════════════
 
+ENDCONTEXT
+
 INTERFACE ESE : "_SESSION";V[SESSION*ESE] CRUD BOX
   [ product      : product CRUD
   , land         : land CRUD
@@ -132,23 +134,28 @@ INTERFACE ESE : "_SESSION";V[SESSION*ESE] CRUD BOX
   , normEenheid  : normEenheid CRUD
   , dekkingCode  : dekkingCode CRUD
   ]
+INTERFACE ESE ON EisenEnDekkingen
 
 INTERFACE Product : "_SESSION";V[SESSION*Product] CRUD BOX
   [ productnaam  : productnaam CRUD
   , productgroep : productgroep CRUD
   ]
+INTERFACE Product ON EisenEnDekkingen
 
 INTERFACE Land : "_SESSION";V[SESSION*Land] CRUD BOX
   [ landnaam : landnaam CRUD ]
+INTERFACE Land ON EisenEnDekkingen
 
 INTERFACE Organisme : "_SESSION";V[SESSION*Organisme] CRUD BOX
   [ organismenaam : organismenaam CRUD ]
+INTERFACE Organisme ON EisenEnDekkingen
 
 INTERFACE Verklaring : "_SESSION";V[SESSION*Verklaring] CRUD BOX
   [ verklaringconcept : verklaringconcept CRUD
   , verklaringtaal    : verklaringtaal CRUD
   , verklaringtekst   : verklaringtekst CRUD
   ]
+INTERFACE Verklaring ON EisenEnDekkingen
 
 INTERFACE Kenmerk : "_SESSION";V[SESSION*Kenmerk] CRUD BOX
   [ kenmerkVanEse   : kenmerkVanEse CRUD
@@ -158,6 +165,7 @@ INTERFACE Kenmerk : "_SESSION";V[SESSION*Kenmerk] CRUD BOX
   , status          : status CRUD
   , eindDatum       : eindDatum CRUD
   ]
+INTERFACE Kenmerk ON EisenEnDekkingen
 
 INTERFACE Dekking : "_SESSION";V[SESSION*Dekking] CRUD BOX
   [ dekkingVanEse   : dekkingVanEse CRUD
@@ -175,5 +183,5 @@ INTERFACE Dekking : "_SESSION";V[SESSION*Dekking] CRUD BOX
   , normWaarde      : normWaarde CRUD
   , normEenheid     : normEenheid CRUD
   ]
+INTERFACE Dekking ON EisenEnDekkingen
 
-ENDCONTEXT

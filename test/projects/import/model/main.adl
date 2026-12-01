@@ -28,15 +28,18 @@ POPULATION worksFor[Person*Organization] CONTAINS
   ; ("P2", "O2")  
   ]
 
+ENDCONTEXT
+
 -- Basic interface to display data
 INTERFACE "People" : V[SESSION*Person] 
   BOX [ "Name" : name
       , "Works for" : worksFor;orgName
       ]
+INTERFACE "People" ON ImportTesting
 
 INTERFACE "Organizations" : V[SESSION*Organization]
   BOX [ "Name" : orgName
       , "Employees" : worksFor~;name
       ]
+INTERFACE "Organizations" ON ImportTesting
 
-ENDCONTEXT

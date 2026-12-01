@@ -3,27 +3,41 @@
 # Build and run a system of contexts from what `ampersand deploy` generates, and nothing else.
 #
 #   test/multi-context/run-deployment.sh <scenario>
+#   test/multi-context/run-deployment.sh all
 #
-# The runner asks the compiler for the deployment of the scenario (a compose file and a Dockerfile
-# per database), builds the images, starts the stack, installs the applications with the generated
-# install.sh, and checks that every application answers and has its database.
+# The runner asks the compiler for the deployment of the scenario (a compose file, a Dockerfile
+# per database and per front-end, and the rights of the database users), builds the images, starts
+# the stack, installs the applications with the generated install.sh, and checks that every
+# application answers and has its database, and that every front-end serves its interfaces and
+# passes the API on to its back-end in one session.
 #
 # The generated Dockerfiles compile the scripts inside the image, so the framework image has to
-# contain a compiler that knows systems of contexts. Build one with:
+# contain a compiler that knows systems of contexts and front-ends (Ampersand 6). Build one with:
 #
-#   docker buildx build --platform linux/amd64 --load -t ampersandtarski/ampersand:local <Ampersand repository>
-#   docker buildx build --platform linux/amd64 --load -t ampersandtarski/prototype-framework:local \
-#     --build-arg COMPILER_IMAGE=ampersandtarski/ampersand:local <this repository>
+#   docker buildx build --platform linux/amd64 --load -t ampersandtarski/prototype-framework:local <this repository>
 #
 # FRAMEWORK_IMAGE names the framework image (default: ampersandtarski/prototype-framework:local).
 # AMPERSAND names the compiler on this machine that writes the deployment (default: ampersand).
 # KEEP=1 leaves the stack running.
+#
+# A scenario can add checks of its own in deployment-checks.sh, a shell fragment that the runner
+# reads after its own checks. It can use `expect`, `port_of <service>` and `bundle <front-end>`,
+# which prints the JavaScript of a front-end.
 set -uo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 AMPERSAND="${AMPERSAND:-ampersand}"
 export FRAMEWORK_IMAGE="${FRAMEWORK_IMAGE:-ampersandtarski/prototype-framework:local}"
-name="${1:?give the name of a scenario}"
+name="${1:?give the name of a scenario, or all}"
+
+if [ "$name" = "all" ]; then
+  verdict=0
+  for d in "$HERE"/scenarios/*/; do
+    "$0" "$(basename "$d")" || verdict=1
+  done
+  exit "$verdict"
+fi
+
 dir="$HERE/scenarios/$name"
 out="$dir/.deploy"
 stack="mcdeploy-$name"
@@ -40,16 +54,30 @@ rm -rf "$out"
 compose() { docker compose -f "$out/compose.yaml" -p "$stack" "$@"; }
 
 # Ports of its own, so that the stack does not collide with another stack on this machine.
-# The generated compose file and install.sh take them from the environment.
+# The generated compose file and install.sh take them from the environment:
+# <DATABASE>_PORT for the application of a database, <FRONT-END>_PORT for a front-end.
 base_port="${MC_DEPLOY_BASE_PORT:-9600}"
 i=0
 while read -r variable; do
   export "${variable%_DBNAME}_PORT=$((base_port + i))"
   i=$((i + 1))
 done < <(jq -r '.contexts[].databaseVariable' "$out/system.json")
-port_of() { jq -r --arg s "$1" --argjson base "$base_port" '.contexts | map(.service) | index($s) + $base' "$out/system.json"; }
+while read -r service; do
+  export "$(printf '%s' "$service" | tr '[:lower:]' '[:upper:]')_PORT=$((base_port + i))"
+  i=$((i + 1))
+done < <(jq -r '(.frontends // [])[].service' "$out/system.json")
+port_of() {
+  jq -r --arg s "$1" --argjson base "$base_port" \
+    '((.contexts | map(.service)) + ((.frontends // []) | map(.service))) | index($s) + $base' "$out/system.json"
+}
+# The JavaScript of a front-end: the scripts that its index.html loads.
+bundle() {
+  local port; port="$(port_of "$1")"
+  curl -s "http://localhost:$port/" | grep -o 'src="[^"]*\.js"' | sed 's/^src="//; s/"$//' |
+    while read -r js; do curl -s "http://localhost:$port/$js"; done
+}
 
-log "== $name: build the images of $(jq -r '[.contexts[].service] | join(", ")' "$out/system.json")"
+log "== $name: build the images of $(jq -r '[.contexts[].service, (.frontends // [])[].service] | join(", ")' "$out/system.json")"
 if ! compose build >"$out/build.txt" 2>&1; then
   log "  the images did not build:"; tail -30 "$out/build.txt" | sed 's/^/    /'; exit 1
 fi
@@ -73,6 +101,26 @@ while IFS=$'\t' read -r service database; do
   page="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$port/")"
   expect "the frontend of $service is served" "200" "$page"
 done < <(jq -r '.contexts[] | [.service, .defaultDatabase] | @tsv' "$out/system.json")
+
+# A front-end serves its interfaces and passes the API on to its back-end, under one origin,
+# so the session cookie that the back-end sets holds for the next request through the front-end.
+while IFS=$'\t' read -r service backend; do
+  port="$(port_of "$service")"
+  page="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$port/")"
+  expect "the front-end $service is served" "200" "$page"
+  route="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:$port/some/route/of/the/application")"
+  expect "the front-end $service answers a route of the application with its index" "200" "$route"
+  jar="$out/cookies-$service.txt"
+  first="$(curl -s -c "$jar" -b "$jar" "http://localhost:$port/api/v1/app/navbar" | jq -r '.session.id' 2>/dev/null)"
+  second="$(curl -s -c "$jar" -b "$jar" "http://localhost:$port/api/v1/app/navbar" | jq -r '.session.id' 2>/dev/null)"
+  expect "the front-end $service passes the API on to $backend" "yes" "$([ -n "$first" ] && [ "$first" != "null" ] && echo yes || echo no)"
+  expect "the front-end $service keeps one session over two requests" "$first" "$second"
+done < <(jq -r '(.frontends // [])[] | [.service, .backend] | @tsv' "$out/system.json")
+
+if [ -f "$dir/deployment-checks.sh" ]; then
+  # shellcheck source=/dev/null
+  . "$dir/deployment-checks.sh"
+fi
 
 if [ "${KEEP:-}" = "1" ]; then
   log "  stack $stack keeps running; files in $out"

@@ -34,6 +34,7 @@ The following environment variables map directly to configuration settings:
 | `AMPERSAND_DATA_DIR`         | `global.dataPath`        | string  |
 | `AMPERSAND_DBHOST`           | `mysql.dbHost`           | string  |
 | `AMPERSAND_DBNAME`           | `mysql.dbName`           | string  |
+| `AMPERSAND_CONTEXT_DBNAMES`  | `mysql.contextDatabases` | string: `<database in the script>=<database on the server>`, separated by `;` (see [Deploying a system of contexts](deploying-a-system-of-contexts.md)) |
 | `AMPERSAND_DBUSER`           | `mysql.dbUser`           | string  |
 | `AMPERSAND_DBPASS`           | `mysql.dbPass`           | string  |
 | `AMPERSAND_SESSION_COOKIE_SECURE` | `session.cookieSecure` | string: `auto`, `true` or `false` |

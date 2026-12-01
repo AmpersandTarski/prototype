@@ -15,12 +15,23 @@ RELATION catProduct [Category*Product]
 RELATION prodCode   [Product*Name] [UNI]
 RELATION prodName   [Product*Name] [UNI]
 
+-- Population so the sortable table has rows to reorder.
+POPULATION catName CONTAINS [ ("cat1", "Beta"), ("cat2", "Alpha"), ("cat3", "Gamma") ]
+POPULATION catNote CONTAINS [ ("cat1", "second"), ("cat2", "first"), ("cat3", "third") ]
+POPULATION prodCode CONTAINS [ ("prod1", "P-001") ]
+POPULATION prodName CONTAINS [ ("prod1", "Widget") ]
+POPULATION catProduct CONTAINS [ ("cat1", "prod1") ]
+POPULATION catRank CONTAINS [ ("cat1", "1"), ("cat2", "3"), ("cat3", "2") ]
+
+ENDCONTEXT
+
 -- Root overview: lists every category in a TABLE with a title and a per-row
 -- navigation menu (title + showNavMenu).
 INTERFACE Categories : "_SESSION";V[SESSION*Category] cRud BOX<TABLE title="All categories" showNavMenu>
    [ "Name"     : catName cRUd
    , "Products" : catProduct cRud
    ]
+INTERFACE Categories ON BoxAnnotations
 
 -- Category detail in TABS: a title, panels hidden when their field is empty
 -- (hideSubOnNoRecords). The Products panel is a TABLE without a header row
@@ -33,6 +44,7 @@ INTERFACE Category : I[Category] cRud BOX<TABS title="Category detail" hideSubOn
         , "Name" : prodName cRUd
         ]
    ]
+INTERFACE Category ON BoxAnnotations
 
 -- FORM variant: a title, field rows hidden when empty (hideSubOnNoRecords),
 -- and the whole form hidden when the category itself is gone (hideOnNoRecords).
@@ -40,24 +52,28 @@ INTERFACE CategoryForm : I[Category] cRud BOX<FORM title="Category (form)" hideS
    [ "Name" : catName cRUd
    , "Note" : catNote cRUd
    ]
+INTERFACE CategoryForm ON BoxAnnotations
 
 -- FORM with labels hidden (hideLabels).
 INTERFACE CategoryCompact : I[Category] cRud BOX<FORM hideLabels>
    [ "Name" : catName cRUd
    , "Note" : catNote cRUd
    ]
+INTERFACE CategoryCompact ON BoxAnnotations
 
 -- RAW with a tabular layout (table).
 INTERFACE CategoryRawTable : I[Category] cRud BOX<RAW table>
    [ "Name" : catName cRUd
    , "Note" : catNote cRUd
    ]
+INTERFACE CategoryRawTable ON BoxAnnotations
 
 -- RAW wrapped in a non-submitting form element (form).
 INTERFACE CategoryRawForm : I[Category] cRud BOX<RAW form>
    [ "Name" : catName cRUd
    , "Note" : catNote cRUd
    ]
+INTERFACE CategoryRawForm ON BoxAnnotations
 
 -- Regression: `sortable` column headers. The header cells live in a template
 -- that is declared outside the p-table, so PrimeNG's own sort directives
@@ -72,6 +88,7 @@ INTERFACE CategoriesSortable : "_SESSION";V[SESSION*Category] cRud BOX<TABLE sor
    , "Note"     : catNote cRUd
    , "Products" : catProduct cRud
    ]
+INTERFACE CategoriesSortable ON BoxAnnotations
 
 -- sortByAndHide: the rows sort on the "Rank" column, but that column is not
 -- rendered. There is no `sortable` annotation, so the backend must deliver the
@@ -84,13 +101,5 @@ INTERFACE CategoriesSortedHidden : "_SESSION";V[SESSION*Category] cRud BOX<TABLE
    , "Rank"     : catRank cRUd
    , "Products" : catProduct cRud
    ]
+INTERFACE CategoriesSortedHidden ON BoxAnnotations
 
--- Population so the sortable table has rows to reorder.
-POPULATION catName CONTAINS [ ("cat1", "Beta"), ("cat2", "Alpha"), ("cat3", "Gamma") ]
-POPULATION catNote CONTAINS [ ("cat1", "second"), ("cat2", "first"), ("cat3", "third") ]
-POPULATION prodCode CONTAINS [ ("prod1", "P-001") ]
-POPULATION prodName CONTAINS [ ("prod1", "Widget") ]
-POPULATION catProduct CONTAINS [ ("cat1", "prod1") ]
-POPULATION catRank CONTAINS [ ("cat1", "1"), ("cat2", "3"), ("cat3", "2") ]
-
-ENDCONTEXT

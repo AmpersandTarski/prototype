@@ -102,6 +102,8 @@ POPULATION projectLocation[Project*Location] CONTAINS
   , ("project 1", "Rotterdam")
   ]
 
+ENDCONTEXT
+
 -- Dedicated page to preview data
 INTERFACE DropdownDataInForm LABEL "Dropdown data in Form" : "_SESSION"[SESSION] cRud BOX<TABS>
   [ "Table Preview" : V[SESSION*Project] cRud BOX<TABLE>
@@ -114,6 +116,7 @@ INTERFACE DropdownDataInForm LABEL "Dropdown data in Form" : "_SESSION"[SESSION]
       , "ProjectLocation" : projectLocation cRud
       ]
   ]
+INTERFACE DropdownDataInForm ON FilteredDropDownTests
 
 INTERFACE BoxFilteredDropdownTests LABEL "Box-Filtered-Dropdown tests" : "_SESSION"[SESSION] cRud BOX<TABS>
   [ "Default": V[SESSION*Project] cRud BOX<FORM>
@@ -384,6 +387,7 @@ INTERFACE BoxFilteredDropdownTests LABEL "Box-Filtered-Dropdown tests" : "_SESSI
       , "8. setRelation" : projectResponsible CRUD
       ]
   ]
+INTERFACE BoxFilteredDropdownTests ON FilteredDropDownTests
 
 -- uncomment an item to see the errors appearing in red notification and in console
 INTERFACE BoxFilteredDropdownErrors LABEL "Box-Filtered-Dropdown-errors" : "_SESSION"[SESSION] cRud BOX<TABS>
@@ -416,6 +420,7 @@ INTERFACE BoxFilteredDropdownErrors LABEL "Box-Filtered-Dropdown-errors" : "_SES
     --       ]
       ]
   ]
+INTERFACE BoxFilteredDropdownErrors ON FilteredDropDownTests
 
 -- Regression for issue #266: a FILTEREDDROPDOWN nested deep inside other boxes,
 -- including an expression-driven intermediate box (I /\ eligible;eligible~).
@@ -431,5 +436,5 @@ INTERFACE NestedFilteredDropdown LABEL "Nested Filtered-Dropdown" : "_SESSION";V
       ]
     ]
   ]
+INTERFACE NestedFilteredDropdown ON FilteredDropDownTests
 
-ENDCONTEXT

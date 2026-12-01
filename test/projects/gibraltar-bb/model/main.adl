@@ -42,9 +42,11 @@ RELATION requirementType[Requirement*RequirementType] [UNI]
 RELATION method[Requirement*Text] [UNI]
 RELATION remarks[Requirement*Text] [UNI]
 
+ENDCONTEXT
+
 INTERFACE Landen : V[SESSION*Land] BOX
   [ "certificaateisen" : certificateRequirement
   , "gewaseisen"       : cropRequirement
   ]
+INTERFACE Landen ON GibraltarBB
 
-ENDCONTEXT
