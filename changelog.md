@@ -10,7 +10,7 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
-## Unreleased
+## v3.0.0 (1 December 2026)
 
 * **Ships with Ampersand compiler v6.1.1, and accepts no compiler below 6.1.1 (`compiler-version.txt`).**
   This is a major release, because a script in the syntax of Ampersand 5 no longer compiles on this image.
