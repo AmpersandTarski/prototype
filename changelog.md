@@ -39,6 +39,9 @@ Additional labels for pre-release and build metadata are available as extensions
   writes. Before, it did so for every generalization, also for a classification between two concepts of a
   database that it only reads; under the database user of `ampersand deploy` the installation of such an
   application answered 500, as in the scenario `shared-database`. In a script of one context nothing changes.
+
+## v2.26.0 (1 December 2026)
+
 * **The framework expects MariaDB 12.3 (#555).** Every compose file and test stack of the framework
   runs `mariadb:12.3`, the long-term-support release, maintained until 2029; MariaDB 10.6 left
   community maintenance on 6 July 2026. On 10.6 and 10.11 a join with a materialised union or
@@ -153,8 +156,8 @@ Additional labels for pre-release and build metadata are available as extensions
   because its pairs follow the relations its definition reads. A direct write to a view, from an
   interface, an `{EX} InsPair` or `DelPair`, or an import, is refused with a message that names the
   relation and the way out. A `relations.json` without the field, from any earlier compiler, is read
-  as before. No released compiler emits the field yet; the regression project follows once the
-  bundled compiler does.
+  as before. The bundled compiler v5.13.0 emits the field; the regression project does not use
+  `--derived-views` yet.
 
 ## v2.20.1 (23 October 2026)
 
