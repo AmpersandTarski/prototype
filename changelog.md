@@ -10,6 +10,14 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.0.1 (2 December 2026)
+
+* **The compiler in the image writes a message with a non-ASCII character (Ampersand#1747).** The image
+  had no locale, so `ampersand` stopped with `hPutChar: invalid argument` and exit code 1 as soon as a
+  warning contained a character such as é; a rule named `"Eén regel"` broke `RUN ampersand proto` in the
+  Dockerfile of a project, as FC5 found. The image now sets `LANG=C.UTF-8`. The new regression project
+  `non-ascii-names` compiles such a rule and checks that the é reaches `rules.json`.
+
 ## v3.0.0 (1 December 2026)
 
 * **Ships with Ampersand compiler v6.1.1, and accepts no compiler below 6.1.1 (`compiler-version.txt`).**

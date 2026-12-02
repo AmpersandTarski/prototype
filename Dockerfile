@@ -5,6 +5,11 @@ FROM --platform=linux/amd64 ${COMPILER_IMAGE} AS compiler
 # The PHP patch release is pinned, so that a release states which PHP it carries (OK-28, DesignChoices.md).
 FROM --platform=linux/amd64 php:8.3.36-apache-bookworm AS framework
 
+# A UTF-8 locale, so that the compiler can write a message with a non-ASCII character, such as the
+# rule name "Eén regel". Without it the image has no LANG, and `ampersand` stops with
+# "hPutChar: invalid argument" and exit code 1 (Ampersand#1747). C.UTF-8 ships with Debian.
+ENV LANG=C.UTF-8
+
 RUN apt-get update \
  && apt-get install -y \
   # libzip and zlin needed for php-ext zip below
