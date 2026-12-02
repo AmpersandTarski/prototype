@@ -3,6 +3,9 @@ ARG COMPILER_IMAGE=ampersandtarski/ampersand:v6.1.1
 FROM --platform=linux/amd64 ${COMPILER_IMAGE} AS compiler
 FROM --platform=linux/amd64 php:8.3-apache-bookworm AS framework
 
+# A UTF-8 locale, so that the compiler can write a message with a non-ASCII character (Ampersand#1747).
+ENV LANG=C.UTF-8
+
 RUN apt-get update \
  && apt-get install -y \
   # libzip and zlin needed for php-ext zip below

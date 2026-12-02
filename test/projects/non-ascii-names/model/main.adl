@@ -1,0 +1,14 @@
+CONTEXT NonAsciiNames IN DUTCH
+PURPOSE CONTEXT NonAsciiNames
+{+ A rule whose name has an accent, written between double quotes. The compiler warns that a
+doublequoted rule name is deprecated, and that warning contains the character é. Without a UTF-8
+locale in the image the compiler could not write it and stopped (Ampersand#1747). +}
+
+REPRESENT Naam TYPE ALPHANUMERIC
+RELATION naam[Persoon*Naam] [UNI]
+POPULATION naam[Persoon*Naam] CONTAINS [ ("p1", "Eén") ]
+
+RULE "Eén regel" : naam |- naam
+MEANING "Elke naam is een naam."
+
+ENDCONTEXT
