@@ -200,6 +200,8 @@ Below a list of dispatched events. More events will be added upon request. Pleas
 | TransactionEvent | COMMITTED | When an Ampersand transaction is committed (i.e. invariant rules hold)
 | TransactionEvent | ROLLEDBACK | When an Ampersand transaction is rolled back (i.e. invariant rules do not hold)
 
+The ExecEngine fills and empties the relations of `ENFORCE` statements with one SQL statement per table (Ampersand issue #1762), and dispatches no `LinkEvent` for the pairs it adds or removes there; an atom that it adds dispatches its `AtomEvent` as before. A project whose listener needs a `LinkEvent` for every pair of such a relation sets `execengine.setBasedEnforce: false`, which makes the ExecEngine repair those rules pair by pair again.
+
 #### Adding a listener
 You can easily [connect a listener](https://symfony.com/doc/master/components/event_dispatcher.html#connecting-listeners## "Link to the documentation of connecting listeners") to the dispatcher so that it can be notified/called when certain events are dispatched. A listener can be any valid [PHP callable](https://www.php.net/manual/en/language.types.callable.php).
 

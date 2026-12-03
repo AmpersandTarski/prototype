@@ -162,8 +162,19 @@ class ExecEngine extends RuleEngine
             return in_array($rule, $affectedRules);
         });
 
+        $setBased = $this->ampersandApp->getSettings()->get('execengine.setBasedEnforce') ?? true;
+
         $rulesFixed = [];
         foreach ($rulesToCheck as $rule) {
+            // A rule of an ENFORCE statement is repaired at once (Ampersand issue #1762)
+            if ($setBased && !is_null($fixed = $this->fixEnforceRuleSetBased($rule))) {
+                if ($fixed > 0) {
+                    $rulesFixed[] = $rule;
+                    $this->notice("ExecEngine fixed {$fixed} violations for rule '{$rule}' in one statement per table");
+                }
+                continue;
+            }
+
             $violations = $rule->checkRule(true); // param true to force (re)evaluation of conjuncts
             
             if (empty($violations)) {
@@ -191,6 +202,30 @@ class ExecEngine extends RuleEngine
         return $rulesFixed;
     }
     
+    /**
+     * Repair all violations of a rule that an ENFORCE statement generated, with set-based statements
+     *
+     * The violations of the rule `t |- r` are the pairs that r lacks, and those of `r |- t` are the pairs
+     * that r has too many. Instead of one InsPair or DelPair per violation, the violation queries of the
+     * rule's conjuncts feed one statement per table of r, so that the work is that of the queries and not
+     * of the number of pairs (Ampersand issue #1762). No violation text is parsed, so a ';' in an atom
+     * does no harm.
+     *
+     * @return int|null the number of violations repaired, or null when the rule is not an ENFORCE rule
+     *                  or its relation cannot be changed this way; the caller then repairs pair by pair
+     */
+    protected function fixEnforceRuleSetBased(Rule $rule): ?int
+    {
+        $relation = $rule->getEnforcedRelation();
+        if (is_null($relation)) {
+            return null;
+        }
+        $queries = array_map(fn (Conjunct $conjunct) => $conjunct->getQuery(), $rule->getConjuncts());
+        return $rule->enforceInserts()
+            ? $relation->addLinksFromQueries($queries)
+            : $relation->deleteLinksFromQueries($queries);
+    }
+
     /**
      * Fix violation
      */

@@ -79,6 +79,7 @@ class Reporter
                 $relArr['affectedConjuncts'][] = $conjunct->showInfo();
             }
             $relArr['srcOrTgtTable'] = $relation->getMysqlTable()->inTableOf()->value;
+            $relArr['maintainedByEnforce'] = $relation->maintainedByEnforce;
             
             return $relArr;
         }, $relations);
