@@ -10,7 +10,7 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
-## Unreleased
+## v3.1.0 (3 December 2026)
 
 * **The image is built with compiler v6.3.0** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.3.0`), so that the
   rules of an `ENFORCE` statement carry the field `enforce` that the set-based repair reads.
