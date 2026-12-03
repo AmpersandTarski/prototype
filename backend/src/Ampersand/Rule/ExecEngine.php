@@ -175,31 +175,44 @@ class ExecEngine extends RuleEngine
                 continue;
             }
 
-            $violations = $rule->checkRule(true); // param true to force (re)evaluation of conjuncts
-            
-            if (empty($violations)) {
-                continue; // continue to next rule when no violation
+            if ($this->fixRulePairByPair($rule)) {
+                $rulesFixed[] = $rule;
             }
-            
-            // Fix violations
-            $total = count($violations);
-            $this->info("ExecEngine fixing {$total} violations for rule '{$rule}'");
-            foreach ($violations as $key => $violation) {
-                $num = $key + 1;
-                $this->info("Fixing violation {$num}/{$total}: ({$violation})");
-                $this->fixViolation($violation);
-                
-                // Abort loop when exec engine is terminated
-                if ($this->isTerminated) {
-                    $this->debug("Aborting run for '{$this->id}', because it is terminated");
-                    break 2;
-                }
+            if ($this->isTerminated) {
+                break; // a violation terminated the exec engine
             }
-            $rulesFixed[] = $rule;
-            $this->notice("ExecEngine fixed {$total} violations for rule '{$rule}'");
         }
 
         return $rulesFixed;
+    }
+
+    /**
+     * Repair the violations of a rule one by one, with the function that the rule's violation text names
+     *
+     * @return bool true when the rule had violations and every one of them was repaired; false when it had none,
+     *              or when a repair terminated the exec engine
+     */
+    protected function fixRulePairByPair(Rule $rule): bool
+    {
+        $violations = $rule->checkRule(true); // param true to force (re)evaluation of conjuncts
+        if (empty($violations)) {
+            return false;
+        }
+
+        $total = count($violations);
+        $this->info("ExecEngine fixing {$total} violations for rule '{$rule}'");
+        foreach ($violations as $key => $violation) {
+            $num = $key + 1;
+            $this->info("Fixing violation {$num}/{$total}: ({$violation})");
+            $this->fixViolation($violation);
+
+            if ($this->isTerminated) {
+                $this->debug("Aborting run for '{$this->id}', because it is terminated");
+                return false;
+            }
+        }
+        $this->notice("ExecEngine fixed {$total} violations for rule '{$rule}'");
+        return true;
     }
     
     /**

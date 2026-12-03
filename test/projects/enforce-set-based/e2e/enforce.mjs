@@ -18,9 +18,17 @@
 const baseUrl = process.env.PROTOTYPE_URL ?? 'http://localhost';
 let failures = 0;
 
+// A detail comes from the server, so it is printed on one line without control characters.
+const oneLine = (text) => String(text).replaceAll(/[\u0000-\u001f\u007f]/g, ' ');
+const byText = (a, b) => a.localeCompare(b);
+
 function check(label, ok, detail) {
-  console.log(`${ok ? '✓' : '✗'} ${label}${ok ? '' : `: ${detail}`}`);
-  if (!ok) failures += 1;
+  if (ok) {
+    console.log('✓ %s', label);
+  } else {
+    console.log('✗ %s: %s', label, oneLine(detail));
+    failures += 1;
+  }
 }
 
 async function getJson(path) {
@@ -31,7 +39,7 @@ async function getJson(path) {
 
 function pairsOf(exported, relation) {
   const rel = (exported.links ?? []).find((r) => (r.relation ?? r.name ?? '').split('[')[0] === relation);
-  return (rel?.links ?? []).map((l) => `${l.src}|${l.tgt}`).sort();
+  return (rel?.links ?? []).map((l) => `${l.src}|${l.tgt}`).toSorted(byText);
 }
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -54,14 +62,14 @@ try {
   }
 
   const sameGroup = pairsOf(exported, 'sameGroup');
-  check('sameGroup = inGroup;inGroup~ - I', same(sameGroup, expectSame.sort()), JSON.stringify(sameGroup));
+  check('sameGroup = inGroup;inGroup~ - I', same(sameGroup, expectSame.toSorted(byText)), JSON.stringify(sameGroup));
   check('the stale pair (i1, i4) is gone', !sameGroup.includes('i1|i4'), JSON.stringify(sameGroup));
 
   const firstGroup = pairsOf(exported, 'firstGroup');
-  check('firstGroup = inGroup', same(firstGroup, inGroup.map((p) => p.join('|')).sort()), JSON.stringify(firstGroup));
+  check('firstGroup = inGroup', same(firstGroup, inGroup.map((p) => p.join('|')).toSorted(byText)), JSON.stringify(firstGroup));
 
   const tagged = pairsOf(exported, 'tagged');
-  check('tagged = inGroup;inGroup~;tag', same(tagged, [...expectTagged].sort()), JSON.stringify(tagged));
+  check('tagged = inGroup;inGroup~;tag', same(tagged, [...expectTagged].toSorted(byText)), JSON.stringify(tagged));
   check('a tag with ";" is stored', tagged.includes('i5|a;b'), JSON.stringify(tagged));
 
   const evaluation = await getJson('admin/ruleengine/evaluate/all');
