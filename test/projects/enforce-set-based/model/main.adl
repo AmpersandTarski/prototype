@@ -1,0 +1,28 @@
+CONTEXT EnforceSetBased IN ENGLISH
+PURPOSE CONTEXT EnforceSetBased
+{+The ExecEngine repairs the rules of an ENFORCE statement with one SQL statement per table (Ampersand#1762).
+This model has an ENFORCE on a relation in a table of its own, on a relation in a column of a concept table,
+and a tag that contains a semicolon, which the pair-by-pair repair could not store.+}
+
+CONCEPT Item ""
+CONCEPT Group ""
+CONCEPT Tag ""
+
+RELATION inGroup[Item*Group] [UNI]
+POPULATION inGroup CONTAINS [ ("i1", "g1"), ("i2", "g1"), ("i3", "g1"), ("i4", "g2"), ("i5", "g2"), ("i6", "g3") ]
+
+-- A relation in a table of its own. The pair (i1, i4) is stale: i1 and i4 are in different groups.
+RELATION sameGroup[Item*Item]
+POPULATION sameGroup CONTAINS [ ("i1", "i4") ]
+ENFORCE sameGroup := inGroup;inGroup~ - I[Item]
+
+-- A univalent relation, stored in a column of the table of Item. The value of i6 is stale.
+RELATION firstGroup[Item*Group] [UNI]
+POPULATION firstGroup CONTAINS [ ("i6", "g1") ]
+ENFORCE firstGroup := inGroup
+
+RELATION tag[Item*Tag]
+POPULATION tag CONTAINS [ ("i1", "red"), ("i4", "a;b") ]
+RELATION tagged[Item*Tag]
+ENFORCE tagged := inGroup;inGroup~;tag
+ENDCONTEXT

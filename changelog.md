@@ -12,10 +12,10 @@ Additional labels for pre-release and build metadata are available as extensions
 
 ## Unreleased
 
-* **The image is built with compiler v6.2.0** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.2.0`), so that the
+* **The image is built with compiler v6.3.0** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.3.0`), so that the
   rules of an `ENFORCE` statement carry the field `enforce` that the set-based repair reads.
 * **The ExecEngine repairs the rules of an `ENFORCE` statement with one SQL statement per table instead of one
-  `InsPair` or `DelPair` per pair (Ampersand#1762).** A compiler from v6.2.0 on says in `rules.json` which
+  `InsPair` or `DelPair` per pair (Ampersand#1762).** A compiler from v6.3.0 on says in `rules.json` which
   relation such a rule maintains and whether its violations are pairs to add or to remove. The ExecEngine then
   stores the union of the rule's violation queries in a temporary table, adds the atoms that do not exist yet,
   and fills or empties every table of the relation in one statement, so the work is that of the queries and no
