@@ -11,6 +11,7 @@ use Ampersand\Plugs\MysqlDB\MysqlDBTableCol;
 use Ampersand\Plugs\MysqlDB\MysqlDBRelationTable;
 use Ampersand\Core\Concept;
 use Ampersand\Plugs\RelationPlugInterface;
+use Ampersand\Plugs\MysqlDB\MysqlDB;
 use Psr\Log\LoggerInterface;
 use Ampersand\AmpersandApp;
 use Ampersand\Event\LinkEvent;
@@ -133,6 +134,13 @@ class Relation
     protected bool $isView = false;
 
     /**
+     * True when the relation is the left-hand side of an ENFORCE statement: its population
+     * is computed, by the ExecEngine or, for a view, by the database (Ampersand issue #1695).
+     * A compiler before v6.2.0 does not say so; the field is then false.
+     */
+    public bool $maintainedByEnforce = false;
+
+    /**
      * Constructor
      */
     public function __construct(array $relationDef, LoggerInterface $logger, AmpersandApp $app)
@@ -142,6 +150,7 @@ class Relation
 
         $this->deltaTable = $relationDef['deltaTable'] ?? null;
         $this->isView = ($relationDef['storage'] ?? 'table') === 'view';
+        $this->maintainedByEnforce = $relationDef['maintainedByEnforce'] ?? false;
 
         $this->name = $relationDef['name'];
         $this->srcConcept = $app->getModel()->getConcept($relationDef['srcConceptName']);
@@ -388,6 +397,72 @@ class Relation
             $plug->deleteAllLinks($this, $atom, $srcOrTgt);
         }
         $this->logger->info("Deleted all links in relation '{$this}' where atom '{$atom}' is used as '{$srcOrTgt->value}'");
+    }
+
+    /**
+     * Add the pairs that the queries yield, with set-based statements (Ampersand issue #1762)
+     *
+     * This is what InsPair does for every violation of a rule that an ENFORCE statement
+     * generates, done at once: the atoms that do not exist yet are added first, as addLink()
+     * does, and then every table of the relation gets its pairs in one statement.
+     *
+     * @param string[] $pairsQueries queries with the columns "src" and "tgt", whose union is the set of pairs
+     * @return int|null the number of pairs, or null when a plug of this relation cannot do this,
+     *                  so that the caller adds the pairs one by one
+     */
+    public function addLinksFromQueries(array $pairsQueries): ?int
+    {
+        return $this->changeLinksFromQueries($pairsQueries, true);
+    }
+
+    /**
+     * Remove the pairs that the queries yield, with set-based statements (Ampersand issue #1762)
+     *
+     * @param string[] $pairsQueries queries with the columns "src" and "tgt", whose union is the set of pairs
+     * @return int|null the number of pairs, or null when a plug of this relation cannot do this
+     */
+    public function deleteLinksFromQueries(array $pairsQueries): ?int
+    {
+        return $this->changeLinksFromQueries($pairsQueries, false);
+    }
+
+    protected function changeLinksFromQueries(array $pairsQueries, bool $add): ?int
+    {
+        $plugs = $this->getPlugs();
+        if (count($plugs) !== 1 || !($plugs[0] instanceof MysqlDB) || empty($pairsQueries)) {
+            return null;
+        }
+        $db = $plugs[0];
+        $this->refuseWriteToView(($add ? "add" : "delete") . " links");
+
+        $pairTable = $db->materializePairs($pairsQueries);
+        try {
+            $count = $db->countPairs($pairTable);
+            if ($count === 0) {
+                return 0; // nothing changes, so the relation is not affected
+            }
+
+            // Add relation to affected relations. Needed for conjunct evaluation and transaction management
+            $this->app->getCurrentTransaction()->addAffectedRelations($this);
+
+            if ($add) {
+                // Ensure that atoms exist in their concept tables, as addLink() does. Usually all of them
+                // exist, because the pairs come from a term over the population; a singleton in the term
+                // can bring a new one.
+                foreach (['src' => $this->srcConcept, 'tgt' => $this->tgtConcept] as $col => $concept) {
+                    foreach ($db->missingAtomIds($pairTable, $col, $concept) as $atomId) {
+                        (new Atom((string) $atomId, $concept))->add(false);
+                    }
+                }
+                $db->addLinksFromTable($this, $pairTable);
+            } else {
+                $db->deleteLinksFromTable($this, $pairTable);
+            }
+            $this->logger->info(($add ? "Added" : "Deleted") . " {$count} links " . ($add ? "to" : "from") . " relation {$this} in one statement per table");
+            return $count;
+        } finally {
+            $db->dropPairs($pairTable);
+        }
     }
 
     /**

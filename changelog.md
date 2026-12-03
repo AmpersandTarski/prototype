@@ -10,6 +10,24 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## Unreleased
+
+* **The image is built with compiler v6.3.0** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.3.0`), so that the
+  rules of an `ENFORCE` statement carry the field `enforce` that the set-based repair reads.
+* **The ExecEngine repairs the rules of an `ENFORCE` statement with one SQL statement per table instead of one
+  `InsPair` or `DelPair` per pair (Ampersand#1762).** A compiler from v6.3.0 on says in `rules.json` which
+  relation such a rule maintains and whether its violations are pairs to add or to remove. The ExecEngine then
+  stores the union of the rule's violation queries in a temporary table, adds the atoms that do not exist yet,
+  and fills or empties every table of the relation in one statement, so the work is that of the queries and no
+  longer of the number of pairs. No violation text is parsed, so an atom with a `;` no longer breaks the call
+  (prototype#427, for the rules of `ENFORCE` only). On the minimal script of the issue, with 199,000 pairs, the
+  ExecEngine took 14 s instead of 27 s, and with 128 MB of PHP memory the pair-by-pair way ran out of memory
+  where the new way did not; most of the 14 s is the violation query of the rule that removes pairs. A rule of
+  an older compiler, or a relation with more than one plug, is repaired pair by pair as before, and so is every
+  rule when the new setting `execengine.setBasedEnforce` is false. The set-based way dispatches no `LinkEvent`
+  for those pairs (OK-39). The relation report (`GET /api/v1/admin/report/relations`) shows the new field
+  `maintainedByEnforce` of `relations.json` (Ampersand#1695).
+
 ## v3.0.1 (2 December 2026)
 
 * **The compiler in the image writes a message with a non-ASCII character (Ampersand#1747).** The image

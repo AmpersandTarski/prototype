@@ -162,35 +162,83 @@ class ExecEngine extends RuleEngine
             return in_array($rule, $affectedRules);
         });
 
+        $setBased = $this->ampersandApp->getSettings()->get('execengine.setBasedEnforce') ?? true;
+
         $rulesFixed = [];
         foreach ($rulesToCheck as $rule) {
-            $violations = $rule->checkRule(true); // param true to force (re)evaluation of conjuncts
-            
-            if (empty($violations)) {
-                continue; // continue to next rule when no violation
-            }
-            
-            // Fix violations
-            $total = count($violations);
-            $this->info("ExecEngine fixing {$total} violations for rule '{$rule}'");
-            foreach ($violations as $key => $violation) {
-                $num = $key + 1;
-                $this->info("Fixing violation {$num}/{$total}: ({$violation})");
-                $this->fixViolation($violation);
-                
-                // Abort loop when exec engine is terminated
-                if ($this->isTerminated) {
-                    $this->debug("Aborting run for '{$this->id}', because it is terminated");
-                    break 2;
+            // A rule of an ENFORCE statement is repaired at once (Ampersand issue #1762)
+            if ($setBased && !is_null($fixed = $this->fixEnforceRuleSetBased($rule))) {
+                if ($fixed > 0) {
+                    $rulesFixed[] = $rule;
+                    $this->notice("ExecEngine fixed {$fixed} violations for rule '{$rule}' in one statement per table");
                 }
+                continue;
             }
-            $rulesFixed[] = $rule;
-            $this->notice("ExecEngine fixed {$total} violations for rule '{$rule}'");
+
+            if ($this->fixRulePairByPair($rule)) {
+                $rulesFixed[] = $rule;
+            }
+            if ($this->isTerminated) {
+                break; // a violation terminated the exec engine
+            }
         }
 
         return $rulesFixed;
     }
+
+    /**
+     * Repair the violations of a rule one by one, with the function that the rule's violation text names
+     *
+     * @return bool true when the rule had violations and every one of them was repaired; false when it had none,
+     *              or when a repair terminated the exec engine
+     */
+    protected function fixRulePairByPair(Rule $rule): bool
+    {
+        $violations = $rule->checkRule(true); // param true to force (re)evaluation of conjuncts
+        if (empty($violations)) {
+            return false;
+        }
+
+        $total = count($violations);
+        $this->info("ExecEngine fixing {$total} violations for rule '{$rule}'");
+        foreach ($violations as $key => $violation) {
+            $num = $key + 1;
+            $this->info("Fixing violation {$num}/{$total}: ({$violation})");
+            $this->fixViolation($violation);
+
+            if ($this->isTerminated) {
+                $this->debug("Aborting run for '{$this->id}', because it is terminated");
+                return false;
+            }
+        }
+        $this->notice("ExecEngine fixed {$total} violations for rule '{$rule}'");
+        return true;
+    }
     
+    /**
+     * Repair all violations of a rule that an ENFORCE statement generated, with set-based statements
+     *
+     * The violations of the rule `t |- r` are the pairs that r lacks, and those of `r |- t` are the pairs
+     * that r has too many. Instead of one InsPair or DelPair per violation, the violation queries of the
+     * rule's conjuncts feed one statement per table of r, so that the work is that of the queries and not
+     * of the number of pairs (Ampersand issue #1762). No violation text is parsed, so a ';' in an atom
+     * does no harm.
+     *
+     * @return int|null the number of violations repaired, or null when the rule is not an ENFORCE rule
+     *                  or its relation cannot be changed this way; the caller then repairs pair by pair
+     */
+    protected function fixEnforceRuleSetBased(Rule $rule): ?int
+    {
+        $relation = $rule->getEnforcedRelation();
+        if (is_null($relation)) {
+            return null;
+        }
+        $queries = array_map(fn (Conjunct $conjunct) => $conjunct->getQuery(), $rule->getConjuncts());
+        return $rule->enforceInserts()
+            ? $relation->addLinksFromQueries($queries)
+            : $relation->deleteLinksFromQueries($queries);
+    }
+
     /**
      * Fix violation
      */

@@ -111,6 +111,11 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
     protected bool $deltaTracking = false;
 
     /**
+     * Number of pair tables made by materializePairs() on this connection, for unique names
+     */
+    protected int $pairTableCount = 0;
+
+    /**
      * Pairs recorded in delta tables within the open transaction, keyed by
      * delta table name; per table a map "src|tgt" => [src, tgt] (DB
      * representation). Used to dedupe inserts and to remove exactly these rows
@@ -1204,6 +1209,136 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
 
         // The removed pairs are not individually recorded; conjuncts on this
         // relation need full re-evaluation this transaction.
+        $this->markDeltaBulkMutated($relation);
+    }
+
+    /**
+     * Store the pairs of a query in a temporary table, without duplicates (Ampersand issue #1762)
+     *
+     * The query yields the columns "src" and "tgt", as a violation query of a conjunct does.
+     * The set-based statements below read the pairs from this table, so that the query runs
+     * once and no statement reads the table it writes.
+     *
+     * @param string[] $pairsQueries queries whose union is the set of pairs
+     * @return string the name of the temporary table
+     */
+    public function materializePairs(array $pairsQueries): string
+    {
+        $name = "enforce_pairs_" . (++$this->pairTableCount);
+        $selects = array_map(
+            fn (string $query, int $i) => "SELECT \"src\", \"tgt\" FROM ({$query}) AS \"p{$i}\" WHERE \"src\" IS NOT NULL AND \"tgt\" IS NOT NULL",
+            array_values($pairsQueries),
+            array_keys(array_values($pairsQueries))
+        );
+        // UNION leaves out the duplicates, also those between the queries
+        $this->execute("CREATE TEMPORARY TABLE \"{$name}\" AS " . implode(" UNION ", $selects));
+        return $name;
+    }
+
+    /**
+     * The number of pairs in a table made by materializePairs()
+     */
+    public function countPairs(string $pairTable): int
+    {
+        $result = $this->execute("SELECT COUNT(*) AS \"n\" FROM \"{$pairTable}\"");
+        return (int) ($result[0]['n'] ?? 0);
+    }
+
+    /**
+     * Drop a table made by materializePairs()
+     */
+    public function dropPairs(string $pairTable): void
+    {
+        $this->execute("DROP TEMPORARY TABLE IF EXISTS \"{$pairTable}\"");
+    }
+
+    /**
+     * The atoms in a column of a pair table that the concept does not hold yet
+     *
+     * A concept without a table of its own and without an all-atoms query stores no atoms,
+     * so nothing is missing there.
+     *
+     * @param string $col "src" or "tgt"
+     * @return string[] the database representation of the missing atoms
+     */
+    public function missingAtomIds(string $pairTable, string $col, Concept $concept): array
+    {
+        if ($concept->hasConceptTable()) {
+            $table = $concept->getConceptTableInfo();
+            $firstCol = $table->getFirstCol()->getName();
+            $query = "SELECT DISTINCT p.\"{$col}\" AS \"atomId\" FROM \"{$pairTable}\" AS p"
+                . " WHERE NOT EXISTS (SELECT 1 FROM \"{$table->getName()}\" AS a WHERE a.\"{$firstCol}\" = p.\"{$col}\")";
+        } elseif ($concept->hasAllAtomsQuery()) {
+            $query = "SELECT DISTINCT p.\"{$col}\" AS \"atomId\" FROM \"{$pairTable}\" AS p"
+                . " WHERE p.\"{$col}\" NOT IN (SELECT \"atomId\" FROM ({$concept->getAllAtomsQuery()}) AS \"members\")";
+        } else {
+            return [];
+        }
+        return array_column((array) $this->execute($query), 'atomId');
+    }
+
+    /**
+     * Add the pairs of a pair table to a relation, with one statement per table of the relation
+     *
+     * The atoms of the pairs exist already (Relation::addLinksFromQuery adds the missing ones),
+     * because a relation stored in a concept table writes its pair in the row of an atom.
+     * A relation stored in several tables (MULTITABLE, Ampersand issue #1716) gets each pair
+     * in the table that holds the row of its atom, because the join finds the row there only.
+     */
+    public function addLinksFromTable(Relation $relation, string $pairTable): void
+    {
+        foreach ($relation->getMysqlTables() as $relTable) {
+            $table = $relTable->getName();
+            $srcCol = $relTable->srcCol()->getName();
+            $tgtCol = $relTable->tgtCol()->getName();
+            $query = match ($relTable->inTableOf()) {
+                // The pairs of a violation query are not in the relation yet; the guard keeps the
+                // statement idempotent, as REPLACE INTO is in addLink(), without INSERT IGNORE,
+                // which would turn every error into a warning
+                TableType::Binary => "INSERT INTO \"{$table}\" (\"{$srcCol}\", \"{$tgtCol}\") SELECT p.\"src\", p.\"tgt\" FROM \"{$pairTable}\" AS p"
+                    . " WHERE NOT EXISTS (SELECT 1 FROM \"{$table}\" AS r WHERE r.\"{$srcCol}\" = p.\"src\" AND r.\"{$tgtCol}\" = p.\"tgt\")",
+                TableType::Src => "UPDATE \"{$table}\" AS t JOIN \"{$pairTable}\" AS p ON t.\"{$srcCol}\" = p.\"src\" SET t.\"{$tgtCol}\" = p.\"tgt\"",
+                TableType::Tgt => "UPDATE \"{$table}\" AS t JOIN \"{$pairTable}\" AS p ON t.\"{$tgtCol}\" = p.\"tgt\" SET t.\"{$srcCol}\" = p.\"src\"",
+                default => throw new FatalException("Unsupported TableType '{$relTable->inTableOf()->value}' to add links for relation '{$relation}'"),
+            };
+            $this->execute($query);
+        }
+        // The added pairs are not individually recorded; conjuncts on this
+        // relation need full re-evaluation this transaction.
+        $this->markDeltaBulkMutated($relation);
+    }
+
+    /**
+     * Remove the pairs of a pair table from a relation, with one statement per table of the relation
+     */
+    public function deleteLinksFromTable(Relation $relation, string $pairTable): void
+    {
+        foreach ($relation->getMysqlTables() as $relTable) {
+            $table = $relTable->getName();
+            $srcCol = $relTable->srcCol()->getName();
+            $tgtCol = $relTable->tgtCol()->getName();
+            $join = "JOIN \"{$pairTable}\" AS p ON t.\"{$srcCol}\" = p.\"src\" AND t.\"{$tgtCol}\" = p.\"tgt\"";
+            switch ($relTable->inTableOf()) {
+                case TableType::Binary:
+                    $query = "DELETE t FROM \"{$table}\" AS t {$join}";
+                    break;
+                case TableType::Src:
+                    if (!$relTable->tgtCol()->nullAllowed()) {
+                        throw new FatalException("Cannot delete links of relation '{$relation}' because target column '{$tgtCol}' in table '{$table}' may not be set to null");
+                    }
+                    $query = "UPDATE \"{$table}\" AS t {$join} SET t.\"{$tgtCol}\" = NULL";
+                    break;
+                case TableType::Tgt:
+                    if (!$relTable->srcCol()->nullAllowed()) {
+                        throw new FatalException("Cannot delete links of relation '{$relation}' because source column '{$srcCol}' in table '{$table}' may not be set to null");
+                    }
+                    $query = "UPDATE \"{$table}\" AS t {$join} SET t.\"{$srcCol}\" = NULL";
+                    break;
+                default:
+                    throw new FatalException("Unsupported TableType '{$relTable->inTableOf()->value}' to delete links for relation '{$relation}'");
+            }
+            $this->execute($query);
+        }
         $this->markDeltaBulkMutated($relation);
     }
 

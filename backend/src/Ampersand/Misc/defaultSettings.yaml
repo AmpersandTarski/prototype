@@ -93,3 +93,4 @@ settings:
   execengine.execEngineRoleNames: [ExecEngine]
   execengine.autoRerun: true
   execengine.maxRunCount: 10
+  execengine.setBasedEnforce: true # repair the rules of an ENFORCE statement with one SQL statement per table instead of one InsPair/DelPair per pair (Ampersand issue #1762)

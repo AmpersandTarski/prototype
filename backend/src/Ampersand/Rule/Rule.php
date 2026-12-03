@@ -9,6 +9,7 @@ namespace Ampersand\Rule;
 
 use Exception;
 use Ampersand\AmpersandApp;
+use Ampersand\Core\Relation;
 use Ampersand\Plugs\ViewPlugInterface;
 use Psr\Log\LoggerInterface;
 use Ampersand\Rule\RuleType;
@@ -95,6 +96,15 @@ class Rule
      * Specifies the type of rule
      */
     protected RuleType $type;
+
+    /**
+     * For a rule that an ENFORCE statement generates: the signature of the relation it maintains
+     * and whether its violations are pairs to add ("insert") or to remove ("delete").
+     * Null for every other rule, and for every rule of a compiler before v6.2.0 (Ampersand issue #1762).
+     *
+     * @var array{relation: string, operation: string}|null
+     */
+    protected ?array $enforce = null;
     
     /**
      * Constructor
@@ -124,6 +134,8 @@ class Rule
         $this->meaning = $ruleDef['meaning'];
         $this->message = $ruleDef['message'];
         
+        $this->enforce = $ruleDef['enforce'] ?? null;
+
         // Conjuncts
         foreach ($ruleDef['conjunctIds'] as $conjId) {
             $this->conjuncts[] = $app->getModel()->getConjunct($conjId);
@@ -176,6 +188,23 @@ class Rule
     /**
      * Specifies if rule is a signal rule
      */
+    /**
+     * The relation that this rule maintains, when an ENFORCE statement generated it
+     */
+    public function getEnforcedRelation(): ?Relation
+    {
+        return is_null($this->enforce) ? null : $this->ampersandApp->getRelation($this->enforce['relation']);
+    }
+
+    /**
+     * True when the violations of this rule are pairs to add to the enforced relation,
+     * false when they are pairs to remove from it
+     */
+    public function enforceInserts(): bool
+    {
+        return ($this->enforce['operation'] ?? null) === 'insert';
+    }
+
     public function isSignalRule(): bool
     {
         return $this->type === RuleType::SIG;
