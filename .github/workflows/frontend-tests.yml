@@ -51,7 +51,7 @@ jobs:
         docker run --rm \
           -v ${{ github.workspace }}:/workspace \
           --entrypoint /bin/ampersand \
-          ampersandtarski/ampersand:v6.1.1 \
+          ampersandtarski/ampersand:v6.2.0 \
           proto --frontend-version Angular --no-backend \
           /workspace/test/projects/hello-world/model/main.adl \
           --proto-dir /workspace/frontend/src/app/generated \
