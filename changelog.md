@@ -10,7 +10,7 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
-## Unreleased
+## v3.2.0 (4 December 2026)
 
 * **A full-text search result offers only the interfaces on the most specific concepts that can open it
   (prototype#578).** With `CLASSIFY B ISA A`, a result of concept `B` used to offer a button for the interface on
