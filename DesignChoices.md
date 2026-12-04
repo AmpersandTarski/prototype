@@ -1102,6 +1102,45 @@ the test in `app.menu.component.spec.ts`.
 
 ---
 
+**A search result offers the interfaces on the most specific concepts that can open it**
+OK-40 · geldig · 2026-12-04 · herkomst: prototype#578, the owner of the Artefactenkaart (4 December 2026: "It seems enough to me to show only the most specific of the possible links.")
+
+In the `_ifcs_` of a full-text search result, an interface is absent when another interface in the
+same list is on a strict specialisation of its source concept. Interfaces on the same concept, and
+interfaces on concepts that are not comparable, are all present. A result of a concept without an
+interface of its own has the interfaces of its nearest generalisation. The authorisation of the
+search and `AmpersandApp::getInterfacesToReadConcept` are the same as before.
+
+Overwegingen:
+
+1. The purpose is one button per way to open a result that shows something of its own. With
+   `CLASSIFY B ISA A`, an interface on `A` and one on `B` open the same atom of `B`, and the one on `A`
+   shows only the general part. In the Artefactenkaart every concept is a specialisation of one general
+   concept with an interface, so almost every result had a second, generic button.
+2. The filter lives in `SearchController`, because only the back-end knows the classification: the
+   front-end receives an `id` and a `label` per interface.
+3. The filter never empties a non-empty list, so the criterion "the session can open the concept in at
+   least one interface", which decides whether a column is searched, has the same outcome as before.
+4. Rejected: the filter in `getInterfacesToReadConcept`. `InterfaceExprObject`, `InterfaceExprObjectRef`
+   and `UserLogger` use that function, and their lists of interfaces are outside the question of #578.
+5. Rejected: the filter in the front-end, with the source concept and its generalisations per interface
+   in the response. It covers the one case this choice leaves open: under OK-37 a front-end shows only
+   interfaces it has a route for, so when the most specific interface belongs to another front-end and
+   the generic one to this front-end, the result has no button there. That case needs a role that is
+   active in a session of a front-end that does not contain that role's interfaces. It costs a change of
+   the response, of the front-end and a browser test for a case nobody has reported.
+
+Impact op de specificatie: none. Which interfaces a result offers follows from the `CLASSIFY` statements
+and the interfaces of the model.
+
+Impact in productie: a search result has fewer buttons in a model with classifications; a model without
+`CLASSIFY` shows what it showed before. The regression project `search-most-specific` (`C ISA B ISA A`)
+guards the three cases.
+
+Technisch: `SearchController::interfacesToReadConcept` and `mostSpecific`.
+
+---
+
 **An application restores the classifications that a context on its own database states, and no others**
 OK-38 · geldig · 2026-11-30 · herkomst: Ampersand#1776, the deployment of the scenario `shared-database` under the database users of Ampersand 6, Stef Joosten (30 November 2026: compiler first, then the framework release)
 

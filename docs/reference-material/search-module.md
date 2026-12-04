@@ -61,6 +61,15 @@ Each result atom is enriched with the interfaces in which it can be opened, via
 navigation elsewhere in the UI. Results are returned in the `ObjectBase` shape (`_id_`, `_label_`,
 `_ifcs_`) so the frontend reuses the application's interface route map for navigation.
 
+Of those interfaces, a result offers only the ones on the most specific concepts (prototype#578).
+With `CLASSIFY B ISA A`, an interface on `A` and an interface on `B` both open an atom of `B`, and
+the one on `A` shows only the general part, so a result of `B` offers the interface on `B`.
+Several interfaces on the same concept all stay, and so do interfaces on concepts that are not
+comparable. A result whose concept has no interface of its own offers the interfaces of its nearest
+generalisation, so it can always be opened. The filter applies to the presented `_ifcs_` only;
+`getInterfacesToReadConcept()` itself still returns every interface, because other parts of the
+framework use it.
+
 ### Limits
 
 To stay responsive on large datasets the search caps rows per column and the total number of
@@ -77,7 +86,8 @@ user to refine the term. See the constants at the top of `SearchController`.
 | Home-screen wiring | `SearchComponent` imported in `frontend/src/app/layout/app.layout.module.ts`, used in `home.component.html` |
 
 The endpoint requires a normal session; the interfaces offered per result respect the session's
-active roles (an atom with no accessible interface is shown but not navigable).
+active roles. A column whose concept the session cannot open in any interface is not searched, so
+the session receives no values it may not read (guarded by `test/projects/search-guard`).
 
 ## Extending the search
 

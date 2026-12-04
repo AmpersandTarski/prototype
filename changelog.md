@@ -10,6 +10,16 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.2.0 (4 December 2026)
+
+* **A full-text search result offers only the interfaces on the most specific concepts that can open it
+  (prototype#578).** With `CLASSIFY B ISA A`, a result of concept `B` used to offer a button for the interface on
+  `A` next to the one on `B`, though both open the same atom and the one on `A` shows only the general part. Now
+  `_ifcs_` of a search result leaves out an interface when another one in the list is on a strict specialisation of
+  its source concept. Interfaces on the same concept all stay, and a concept without an interface of its own keeps
+  those of its nearest generalisation. The authorisation of the search and `getInterfacesToReadConcept` are
+  unchanged. The regression project `search-most-specific` guards this.
+
 ## v3.1.0 (3 December 2026)
 
 * **The image is built with compiler v6.3.0** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.3.0`), so that the

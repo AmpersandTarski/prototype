@@ -246,6 +246,8 @@ class SearchController extends AbstractController
      *
      * An empty list means the session may not read the concept at all. It is both the
      * authorisation criterion for searching a column and the `_ifcs_` presented per result.
+     * The list holds only the interfaces on the most specific concepts (prototype#578); that
+     * filter never empties a non-empty list, so the authorisation criterion is unaffected.
      *
      * @return array<array{id: string, label: string}>
      */
@@ -255,11 +257,35 @@ class SearchController extends AbstractController
         if (!isset($ifcCache[$conceptId])) {
             $ifcCache[$conceptId] = array_values(array_map(
                 fn (Ifc $ifc) => ['id' => $ifc->getId(), 'label' => $ifc->getLabel()],
-                $this->app->getInterfacesToReadConcept($entityConcept)
+                $this->mostSpecific($this->app->getInterfacesToReadConcept($entityConcept))
             ));
         }
 
         return $ifcCache[$conceptId];
+    }
+
+    /**
+     * Keep the interfaces whose source concept has no strict specialisation among the source
+     * concepts of the others.
+     *
+     * With `CLASSIFY B ISA A`, interfaces on A and on B both open an atom of B; the one on A
+     * shows only the general part, so it is left out. Interfaces on the same concept, or on
+     * concepts that are not comparable, all stay. A concept without an interface of its own
+     * keeps those of its nearest generalisation.
+     *
+     * @param Ifc[] $ifcs
+     * @return Ifc[]
+     */
+    private function mostSpecific(array $ifcs): array
+    {
+        return array_filter($ifcs, function (Ifc $ifc) use ($ifcs) {
+            foreach ($ifcs as $other) {
+                if ($ifc->getSrcConcept()->hasSpecialization($other->getSrcConcept())) {
+                    return false;
+                }
+            }
+            return true;
+        });
     }
 
     /**
