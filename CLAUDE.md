@@ -16,6 +16,9 @@
   De onderhouder van het framework kiest zelf wanneer de keuze binnen het framework valt, legt de afweging vast in `DesignChoices.md` en noemt de keuze in het verslag.
   Een merge naar main en een release doet de sessie ook zelf, zodra de toetsen groen zijn, en zij meldt achteraf wat er live staat.
   Op 1 december 2026 schreef Stef daarover: "Neem mij dat uit handen! Definitief!", en dezelfde dag: "Doe PR #556 en release".
+  In hetzelfde bericht schreef hij: "Waarom is de release van het prototype niet in de main branch gedaan? Herstel dat."
+  Dus wijst de tag van een release naar een commit op `main`: eerst de merge, dan de release.
+  De releasegids (`docs/guides/updating-and-releasing.md`, stap 3 van "Creating the GitHub Release") staat ook een andere commit toe; voor deze sessie geldt alleen `main`.
   Wat onomkeerbaar is of buiten het framework valt, gaat wel naar Stef.
 - **Een UX-idee bouw je op een concrete vraag; zonder vraag rust het in zijn issue.**
   Op 23 oktober 2026 vroeg een sessie naar het datagrid uit de UX-verkenning van 29 september 2026.
