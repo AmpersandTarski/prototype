@@ -1,0 +1,42 @@
+CONTEXT SearchMostSpecific IN ENGLISH
+PURPOSE CONTEXT SearchMostSpecific
+{+Test model for the interfaces that a full-text search result offers (prototype#578).
+The classification is three levels deep: C ISA B ISA A.
+A has one interface, B has two, and C has none of its own.
+Every note relation is non-univalent on purpose, so the compiler stores it in its own
+binary table, and it is declared on the concept whose result it should produce.+}
+
+CLASSIFY B ISA A
+CLASSIFY C ISA B
+
+REPRESENT Note TYPE ALPHANUMERIC
+-- Without an interface of its own, C would get the default type ALPHANUMERIC,
+-- and the search module skips a relation whose two sides are scalar.
+REPRESENT C TYPE OBJECT
+
+RELATION aNote[A*Note] -- non-UNI: a result of concept A
+RELATION bNote[B*Note] -- non-UNI: a result of concept B
+RELATION cNote[C*Note] -- non-UNI: a result of concept C
+
+POPULATION aNote CONTAINS [ ("a1", "Alphaword in a general atom") ]
+POPULATION bNote CONTAINS [ ("b1", "Betaword in a specific atom") ]
+POPULATION cNote CONTAINS [ ("c1", "Gammaword in an atom without an interface of its own") ]
+
+ENDCONTEXT
+
+--[One interface on the general concept]--
+INTERFACE As : I[A] cRud BOX<TABLE>
+   [ "note" : aNote cRud
+   ]
+INTERFACE As ON SearchMostSpecific FOR Reader
+
+--[Two interfaces on the specific concept; both must stay]--
+INTERFACE Bs : I[B] cRud BOX<TABLE>
+   [ "note" : bNote cRud
+   ]
+INTERFACE Bs ON SearchMostSpecific FOR Reader
+
+INTERFACE BsCompact : I[B] cRud BOX<TABLE>
+   [ "note" : bNote cRud
+   ]
+INTERFACE BsCompact ON SearchMostSpecific FOR Reader
