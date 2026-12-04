@@ -106,6 +106,10 @@ docker buildx build \
 
 ### NVWA FC5 Prototype (Landeneisenregister / e-CertNL-registerkern)
 Broncode: `~/git/FC5` (container `ecert-prototype`; app op poort 8090, phpMyAdmin 8091, Swagger 8092). Bouwt op het gepubliceerde base image (`FROM ampersandtarski/prototype-framework:<versie>` in `project/Dockerfile`) — frameworkwijzigingen bereiken FC5 dus pas na een release + rebuild.
+- **Na een release vertelt de sessie van het framework de sessie van FC5 zelf welke versie zij neemt en wat zij moet doen.**
+  Op 2 december 2026, een dag na v3.0.0, schreef Stef: "Ik hoor van een sessie in FC5 dat de deploy van 6.0.0 nog loopt. Hoe kan dat? Probeer je me boos te maken?"
+  Drie minuten later: "Praat jij eens met FC5 en zorg dat zij daar snappen wat ze moeten doen. Van versies, branches, en dergelijke wil ik niks weten. Dat kunnen jullie beter zonder mij."
+  Het bericht aan FC5 noemt de tag van het base image, de compilerversie en de stappen voor de rebuild, zodat Stef geen boodschapper tussen de sessies is.
 - **Alleen frontend gewijzigd:**
   ```bash
   cd ~/git/FC5 && docker compose up -d --build
