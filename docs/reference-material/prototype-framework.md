@@ -256,14 +256,14 @@ The generated config and ampersand model files include:
 ## Ampersand compiler
 The prototype framework depends on a compatible [Ampersand compiler](https://github.com/AmpersandTarski/Ampersand) to takes your Ampersand script (ADL files) and transform it into model files for the backend and generate a UI for the frontend.
 
-Backend model files are generated in the [generics folder](https://github.com/AmpersandTarski/prototype/tree/main/generics). These are picked up by the backend implementation. See [README](https://github.com/AmpersandTarski/prototype/tree/main/generics/README.md) for more information about which files are generated.
+Backend model files are generated in the [generics folder](https://github.com/AmpersandTarski/prototype/tree/main/backend/generics). These are picked up by the backend implementation. See [README](https://github.com/AmpersandTarski/prototype/blob/main/backend/generics/README.md) for more information about which files are generated.
 
-Frontend UI is generated using the HTML and JS templates specified in [templates folder](https://github.com/AmpersandTarski/prototype/tree/main/templates/). These output components consisting of HTML views and JS controllers are put into [public/app/project folder](https://github.com/AmpersandTarski/prototype/tree/main/public/app/project/). These are picked up by the frontend application.
+Frontend UI is generated using the HTML and TypeScript templates in the [.templates folder](https://github.com/AmpersandTarski/prototype/tree/main/frontend/src/app/generated/.templates). The resulting Angular components are put into the [generated folder](https://github.com/AmpersandTarski/prototype/tree/main/frontend/src/app/generated), next to the templates. These are picked up when the frontend application is built.
 
 Together with the prototype framework, the backend model files and the generated frontend files provide for a complete prototype application.
 
 #### Compiler version constraints
-As of Ampersand compiler version 5.x, the compiler checks if its version is compatible with the deployed prototype framework. The prototype framework specifies the compatible compiler version(s) by means of semantic versioning constraints specified in [compiler-version.txt](https://github.com/AmpersandTarski/prototype/tree/main/generics/compiler-version.txt).
+As of Ampersand compiler version 5.x, the compiler checks if its version is compatible with the deployed prototype framework. The prototype framework specifies the compatible compiler version(s) by means of semantic versioning constraints specified in [compiler-version.txt](https://github.com/AmpersandTarski/prototype/blob/main/backend/generics/compiler-version.txt).
 
 The compiler uses Haskell package [Salve](https://hackage.haskell.org/package/salve) to check the constraints. See documentation of Salve to understand the contraint language.
 
@@ -294,7 +294,7 @@ WORKDIR /var/www
 For a complete example and template folder for your project take a look at the [project-template repository](https://github.com/AmpersandTarski/project-template)
 
 #### Adding custom HTML templates
-If you are using your own `VIEW` definitions and custom `BOX` specifications with custom HTML templates in your Ampersand script files, you need to copy them to the [templates folder](https://github.com/AmpersandTarski/prototype/tree/main/templates/) BEFORE running the compiler.
+If you are using your own `VIEW` definitions and custom `BOX` specifications with custom HTML templates in your Ampersand script files, you need to copy them to the [.templates folder](https://github.com/AmpersandTarski/prototype/tree/main/frontend/src/app/generated/.templates) BEFORE running the compiler.
 
 You can add the following line to your Docker file:
 ```Dockerfile
