@@ -268,39 +268,49 @@ As of Ampersand compiler version 5.x, the compiler checks if its version is comp
 The compiler uses Haskell package [Salve](https://hackage.haskell.org/package/salve) to check the constraints. See documentation of Salve to understand the contraint language.
 
 #### On-board Ampersand compiler
-The [Docker file](https://github.com/AmpersandTarski/prototype/tree/main/Dockerfile) of the prototype framework includes a compatible Ampersand compiler in the container. Somewhere in the build script the following line is specified
-> `COPY --from=ampersandtarski/ampersand:v4.6 /bin/ampersand /usr/local/bin`
+The [Docker file](https://github.com/AmpersandTarski/prototype/blob/main/Dockerfile) of the prototype framework includes a compatible Ampersand compiler in the container. It copies a pre-compiled and released compiler from an image on Docker Hub, named by the build argument `COMPILER_IMAGE`:
+> `ARG COMPILER_IMAGE=ampersandtarski/ampersand:v6.3.0`
+> `COPY --from=compiler /bin/ampersand /usr/local/bin`
 
-This copies a pre-compiled and released Ampersand compiler from related image from Docker Hub.
-
-You can make use of this compiler when building your own prototype application. Simply by extending the prototype-framework image and calling the compiler in a `RUN` statement like so:
+You can make use of this compiler when building your own prototype application, by extending the prototype-framework image and calling the compiler in `RUN` statements. The compiler runs twice: once for the frontend, with `--proto-dir` set to the folder of the generated Angular code, and once for the backend, with `--proto-dir` set to the backend folder. After that, the Angular frontend is built and copied to the folder that Apache serves:
 
 ```Dockerfile
-FROM ampersandtarski/prototype-framework:v1.14
+FROM ampersandtarski/prototype-framework:v3.2.0
 
 # The script content
 COPY model /usr/local/project/
 
-# Generate prototype application using Ampersand compiler
-RUN ampersand proto /usr/local/project/script.adl \
-  --proto-dir /var/www \
+# Custom HTML templates (see below); leave this line out if you have none
+COPY model/templates/ /var/www/frontend/src/app/generated/.templates/
+
+# Generate the frontend (Angular source code)
+RUN ampersand proto --frontend-version Angular --no-backend /usr/local/project/script.adl \
+  --proto-dir /var/www/frontend/src/app/generated \
   --verbose
 
-RUN chown -R www-data:www-data /var/www/log /var/www/data
+# Generate the backend (model files in /var/www/backend/generics)
+RUN ampersand proto --no-frontend /usr/local/project/script.adl \
+  --proto-dir /var/www/backend \
+  --verbose
 
-WORKDIR /var/www
+# Build the frontend and put it where Apache serves it
+WORKDIR /var/www/frontend
+RUN npx ng build
+RUN cp -r /var/www/frontend/dist/prototype-frontend/* /var/www/html/
 ```
 
 For a complete example and template folder for your project take a look at the [project-template repository](https://github.com/AmpersandTarski/project-template)
 
 #### Adding custom HTML templates
-If you are using your own `VIEW` definitions and custom `BOX` specifications with custom HTML templates in your Ampersand script files, you need to copy them to the [.templates folder](https://github.com/AmpersandTarski/prototype/tree/main/frontend/src/app/generated/.templates) BEFORE running the compiler.
+If you are using your own `VIEW` definitions and custom `BOX` specifications with custom HTML templates in your Ampersand script files, you need to copy them into the folder `.templates` inside the `--proto-dir` of the frontend call BEFORE running the compiler. In the image that folder is `/var/www/frontend/src/app/generated/.templates`, which already holds the [built-in templates](https://github.com/AmpersandTarski/prototype/tree/main/frontend/src/app/generated/.templates). The compiler reads templates from that folder only, and a template with the same name as a built-in one replaces it.
 
 You can add the following line to your Docker file:
 ```Dockerfile
-# If you have custom templates, they need to be copied to where the Ampersand compiler expects them (/var/www)
-RUN cp -r -v /usr/local/project/shared/templates /var/www/
+# Copy custom templates to where the Ampersand compiler reads them
+COPY model/templates/ /var/www/frontend/src/app/generated/.templates/
 ```
+
+The compiler also copies a folder `templates/` into `.templates` by itself, but it looks for that folder in its working directory instead of next to the script ([Ampersand#1799](https://github.com/AmpersandTarski/Ampersand/issues/1799)). The image's working directory is `/var/www/frontend`, so a copy to `/var/www/templates` is not picked up. The explicit `COPY` above works whatever the working directory is.
 
 #### Build with custom Ampersand compiler
 For developers that work on the Ampersand compiler itself it may be convenient to copy a locally build Ampersand compiler into the prototype-framework. You can do this by
