@@ -51,7 +51,7 @@ Example: `Box-FILTEREDDROPDOWN.html`
 
 If your new template is meant for all Ampersand projects, place it in: `frontend/src/app/generated/.templates/`. This is a change in the prototype framework, which requires a pull-request if you want it to take it to production. If you only want to add the template to your project, make customization section in that project and place it there. In that case, adapt the dockerfile of your project to transfer your template to the front-end at build-time, so it remains project-specific and does not add to the cognitive load of other users.
 
-**Note**: This location is for the generated templates. During development, templates are typically stored in the main Ampersand templates folder and copied during compilation.
+**Note**: `frontend/src/app/generated/.templates/` is the only folder from which the compiler reads templates, both the built-in ones and yours. A project template therefore has to end up in that folder before the compiler runs; see [Template Placement for Compilation](#template-placement-for-compilation).
 
 ### Basic Template Structure
 
@@ -174,20 +174,22 @@ The Ampersand prototype framework uses a two-stage compilation process:
 
 ### Template Placement for Compilation
 
-Templates move through several locations during development and compilation. You place templates in your project's `templates/` folder during development. You must copy templates to `/var/www/templates/` before Ampersand compilation. The Ampersand compiler places processed templates in `frontend/src/app/generated/.templates/`. You add copy commands to your Dockerfile for Docker integration.
+A project keeps its templates in a folder of its own, for instance `templates/` next to the script. The compiler reads templates from the folder `.templates` inside the `--proto-dir` of the frontend call, so the project's Dockerfile copies its templates there before the compiler runs. In the prototype-framework image that folder is `/var/www/frontend/src/app/generated/.templates/`, next to the built-in templates; a template with the same name as a built-in one replaces it.
 
 ```dockerfile
-# Copy custom templates before running Ampersand compiler
-RUN cp -r -v /usr/local/project/templates /var/www/
+# Copy custom templates to where the Ampersand compiler reads them
+COPY model/templates/ /var/www/frontend/src/app/generated/.templates/
 ```
+
+The compiler also copies a folder `templates/` into `.templates` by itself, but it looks for that folder in its working directory instead of next to the script ([Ampersand#1799](https://github.com/AmpersandTarski/Ampersand/issues/1799)). The image's working directory is `/var/www/frontend`, so a copy to `/var/www/templates/` is not picked up. The explicit `COPY` works whatever the working directory is.
 
 ### The Ampersand Compilation Stage
 
 Run the Ampersand compiler to generate your interfaces:
 
 ```bash
-ampersand proto /usr/local/project/script.adl \
-  --proto-dir /var/www \
+ampersand proto --frontend-version Angular --no-backend /usr/local/project/script.adl \
+  --proto-dir /var/www/frontend/src/app/generated \
   --verbose
 ```
 
@@ -195,7 +197,7 @@ ampersand proto /usr/local/project/script.adl \
 
 - Processes your `.adl` script files
 - Generates `project.module.ts` with all interface components
-- Populates the `.templates/` folder with processed HTML templates
+- Reads the HTML templates from the `.templates/` folder
 - Creates TypeScript component declarations
 - Substitutes template variables (`$name$`, `$label$`, etc.) with actual values
 
