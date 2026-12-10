@@ -2,10 +2,16 @@
 """time-conjuncts.py <backend/generics> <db container>
 
 Times the violation query of every conjunct in conjuncts.json against the database of a running stack,
-in one database session, and prints the slowest."""
-import json, subprocess, sys, datetime
-g, db = sys.argv[1], sys.argv[2]
-cs = json.load(open(g + '/conjuncts.json'))
+in one database session, and prints the slowest.
+The folder lies in this repository and the container has a plain Docker name; anything else is refused."""
+import json, os, re, subprocess, sys, datetime
+REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
+g, db = os.path.realpath(sys.argv[1]), sys.argv[2]
+if not g.startswith(REPO + os.sep):
+    sys.exit('the folder of generics lies in %s, and %s does not' % (REPO, g))
+if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', db):
+    sys.exit('%r is not the name of a Docker container' % db)
+cs = json.load(open(os.path.join(g, 'conjuncts.json')))
 dbname = subprocess.run(['docker', 'exec', db, 'mariadb', '-uroot', '-pampersand', '-N', '-e', 'SHOW DATABASES'],
                         capture_output=True, text=True).stdout.split()
 dbname = [d for d in dbname if d not in ('information_schema', 'mysql', 'performance_schema', 'sys')][0]
