@@ -1,0 +1,301 @@
+/**
+ * Regression test for actors and work baskets (Ampersand#1802, OK-41 and OK-42).
+ *
+ * Run: test/run-regression.sh actors
+ *
+ * The spec plays the proxy and the identity service, as the spec of test/projects/door does. As
+ * the proxy it sends the headers that oauth2-proxy would send: who the visitor is, which groups
+ * they are in, and their name and e-mail address. As the identity service it signs a bearer token.
+ *
+ * Every user below is a browser of its own, so each has a session of its own. What a user sees is
+ * what the API gives that session: the signals in app/notifications and the rows of an interface.
+ */
+import { createServer } from 'node:http';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { assert, baseUrl, failureCount } from '../../../spec-support/browser-spec.mjs';
+
+const ISSUER = 'http://host.docker.internal:9473';
+const AUDIENCE = 'http://actors.test';
+
+// ---- The identity service ------------------------------------------------------------------
+
+const b64url = (data) => Buffer.from(data).toString('base64url');
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'actors-key-1', alg: 'RS256', use: 'sig' };
+
+function token(claims) {
+  const now = Math.floor(Date.now() / 1000);
+  const payload = { iss: ISSUER, aud: AUDIENCE, iat: now, exp: now + 600, ...claims };
+  const head = b64url(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: jwk.kid }));
+  const body = b64url(JSON.stringify(payload));
+  const signature = sign('RSA-SHA256', Buffer.from(`${head}.${body}`), privateKey);
+  return `${head}.${body}.${b64url(signature)}`;
+}
+
+const identityService = createServer((req, res) => {
+  res.setHeader('Content-Type', 'application/json');
+  if (req.url === '/.well-known/openid-configuration') {
+    res.end(JSON.stringify({ issuer: ISSUER, jwks_uri: `${ISSUER}/.well-known/jwks.json` }));
+  } else if (req.url === '/.well-known/jwks.json') {
+    res.end(JSON.stringify({ keys: [jwk] }));
+  } else {
+    res.statusCode = 404;
+    res.end('{}');
+  }
+});
+await new Promise((resolve) => identityService.listen(9473, '0.0.0.0', resolve));
+
+// ---- Users ---------------------------------------------------------------------------------
+
+/** A browser with a session of its own, which sends the given headers with every request. */
+function browser(headers = {}) {
+  let cookie = null;
+  const user = {
+    headers,
+    async api(path, opts = {}) {
+      const resp = await fetch(`${baseUrl}/api/v1/${path}`, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...user.headers },
+      });
+      const setCookie = resp.headers.get('set-cookie');
+      if (setCookie) cookie = setCookie.split(';')[0];
+      const text = await resp.text();
+      let body = null;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = null;
+      }
+      return { status: resp.status, body, text };
+    },
+    get: (path) => user.api(path).then((r) => r.body),
+    patch: (path, ops) => user.api(path, { method: 'PATCH', body: JSON.stringify(ops) }),
+    post: (path) => user.api(path, { method: 'POST', body: '{}' }),
+    /** The rows of an interface at the session; a UNI interface gives one row or none. */
+    async rows(ifc) {
+      const body = await user.get(`resource/SESSION/1/${ifc}`);
+      return body === null ? [] : Array.isArray(body) ? body : [body];
+    },
+    /** The messages of the signals that this session sees. */
+    async signals() {
+      const body = await user.get('app/notifications');
+      return (body?.signals ?? []).flatMap((s) => (s.violations ?? []).map((v) => v.message ?? JSON.stringify(v)))
+        .concat((body?.signals ?? []).filter((s) => !s.violations).map((s) => JSON.stringify(s)));
+    },
+    /** Work in one of the roles of the session. */
+    async activate(role) {
+      const nav = await user.get('app/navbar');
+      const roles = (nav?.sessionRoles ?? []).map((r) => ({ ...r, active: r.id === role }));
+      return user.api('app/roles', { method: 'PATCH', body: JSON.stringify(roles) });
+    },
+    async actor() {
+      return (await user.rows('Me'))[0]?._id_ ?? null;
+    },
+  };
+  return user;
+}
+
+/** A user behind the proxy. */
+const proxied = (subject, groups, name) =>
+  browser({
+    'X-Auth-Request-User': subject,
+    'X-Auth-Request-Groups': groups,
+    'X-Auth-Request-Email': `${subject}@example.org`,
+    'X-Auth-Request-Preferred-Username': name,
+  });
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const show = (x) => JSON.stringify(x);
+
+/** Every violation atom with the request it is about, where it lies and who caused it. */
+async function work(user, rule) {
+  const out = [];
+  for (const row of await user.rows('AllWork')) {
+    if (!row._id_.startsWith(`VIOLATION.${rule}_`)) continue;
+    out.push({ id: row._id_, liesWith: row.Lies_32_with?._id_ ?? null, causer: row.Causer?._id_ ?? null });
+  }
+  return out;
+}
+
+/** The requests in the rows of an interface whose rows are violations. */
+const requestsOf = (rows) => rows.map((row) => row.Request?._id_).sort();
+
+try {
+  const alice = proxied('alice', 'Employee', 'Alice');
+  const erin = proxied('erin', 'Employee', 'Erin');
+  const bob = proxied('bob', 'Approver', 'Bob');
+  const carol = proxied('carol', 'Approver', 'Carol');
+
+  console.log('▶ Who the session is');
+  {
+    const anonymous = browser();
+    assert(same(await anonymous.rows('Me'), []), 'a visitor who presents nothing has no actor');
+
+    const me = await alice.rows('Me');
+    assert(me.length === 1, `a visitor who logs in has one actor (got ${me.length})`);
+    assert(me[0]?.Name === 'Alice' && me[0]?.Email === 'alice@example.org',
+      `whose name and e-mail address come from the request (got ${show([me[0]?.Name, me[0]?.Email])})`);
+    assert(/^[0-9a-f]{32}$/.test(me[0]?._id_ ?? '') && !me[0]._id_.includes('alice'),
+      `and whose atom is an identifier that does not hold the name (got ${me[0]?._id_})`);
+
+    const again = proxied('alice', 'Employee', 'Alice');
+    assert((await again.actor()) === me[0]?._id_, 'a second session of the same visitor has the same actor');
+    assert((await erin.actor()) !== me[0]?._id_, 'and another visitor has another actor');
+
+    const stranger = proxied('mallory', 'Hacker', 'Mallory');
+    assert((await stranger.actor()) === null, 'a visitor without a role of the script has no actor');
+  }
+  const [aliceId, bobId, carolId] = [await alice.actor(), await bob.actor(), await carol.actor()];
+
+  console.log('▶ Work from the initial population');
+  {
+    const w = await work(alice, 'approved');
+    assert(w.length === 1 && w[0].liesWith === 'approved' && w[0].causer === null,
+      `the request of the initial population lies in the basket of the rule and has no causer (got ${show(w)})`);
+  }
+
+  console.log('▶ Your own work');
+  const created = await alice.post('resource/SESSION/1/NewRequest');
+  const r1 = created.body?.content?._id_;
+  {
+    assert(created.body?.isCommitted === true && typeof r1 === 'string', `Alice makes a request (got ${created.status})`);
+    const row = (await alice.rows('NewRequest')).find((r) => r._id_ === r1);
+    assert(row?.Requested_32_by?._id_ === aliceId, `the application records that Alice made it (got ${show(row?.Requested_32_by)})`);
+
+    const w = await work(alice, 'hasAmount');
+    assert(w.length === 1 && w[0].liesWith === aliceId && w[0].causer === aliceId,
+      `the request without an amount lies with Alice, who caused it (got ${show(w)})`);
+    assert((await alice.signals()).some((m) => m.includes(r1) && m.includes('no amount')), 'Alice sees it');
+    assert(!(await erin.signals()).some((m) => m.includes(r1)), 'her colleague Erin, with the same role, does not');
+    assert(!(await bob.signals()).some((m) => m.includes('no amount')), 'and an approver does not either');
+
+    const patched = await alice.patch(`resource/SESSION/1/NewRequest/${r1}`, [{ op: 'replace', path: 'Amount', value: 25 }]);
+    assert(patched.body?.isCommitted === true, 'Alice fills in the amount');
+    assert(same(await work(alice, 'hasAmount'), []), 'and the violation is gone, with its atom');
+  }
+
+  console.log('▶ Work for someone else: the basket');
+  let v1;
+  {
+    const w = (await work(alice, 'approved')).filter((v) => v.causer === aliceId);
+    v1 = w[0]?.id;
+    assert(w.length === 1 && w[0].liesWith === 'approved',
+      `the request awaits approval in the basket, because Alice cannot approve (got ${show(w)})`);
+    assert(!(await alice.signals()).some((m) => m.includes('awaits approval')), 'Alice does not see that work');
+    for (const [name, user] of [['Bob', bob], ['Carol', carol]]) {
+      const messages = await user.signals();
+      assert(messages.some((m) => m.includes(r1)) && messages.some((m) => m.includes('r0')),
+        `${name}, an approver, sees what lies in the basket (got ${show(messages)})`);
+    }
+    assert(same(requestsOf(await bob.rows('Basket')), ['r0', r1].sort()), 'the interface on the basket shows both requests');
+  }
+
+  console.log('▶ Taking work and passing it on');
+  {
+    const taken = await bob.patch(`resource/SESSION/1/Basket/${v1}`, [{ op: 'replace', path: 'Take', value: true }]);
+    assert(taken.body?.isCommitted === true, `Bob takes the request (got ${show(taken.body?.notifications?.invariants ?? taken.text.slice(0, 200))})`);
+    assert(same(requestsOf(await bob.rows('MyApprovals')), [r1]), 'it lies with Bob');
+    assert(same(requestsOf(await carol.rows('Basket')), ['r0']), 'and has left the basket');
+    assert((await bob.signals()).some((m) => m.includes(r1)), 'Bob sees it');
+    const carolSees = await carol.signals();
+    assert(!carolSees.some((m) => m.includes(r1)) && carolSees.some((m) => m.includes('r0')),
+      `Carol no longer does, and still sees the other request (got ${show(carolSees)})`);
+
+    const given = await bob.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: carolId }]);
+    assert(given.body?.isCommitted === true, `Bob gives it to Carol (got ${show(given.body?.notifications?.invariants ?? given.text.slice(0, 200))})`);
+    assert(same(requestsOf(await carol.rows('MyApprovals')), [r1]), 'it lies with Carol');
+    assert(same(requestsOf(await bob.rows('MyApprovals')), []), 'and no longer with Bob');
+
+    const refused = await carol.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: aliceId }]);
+    assert(refused.body?.isCommitted === false, 'Carol cannot give it to Alice, who is not an approver');
+    assert(same(requestsOf(await carol.rows('MyApprovals')), [r1]), 'so it stays with Carol');
+
+    const back = await carol.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: 'approved' }]);
+    assert(back.body?.isCommitted === true, 'Carol puts it back in the basket');
+    assert(same(requestsOf(await bob.rows('Basket')), ['r0', r1].sort()), 'where Bob sees it again');
+  }
+
+  console.log('▶ Resolving work');
+  {
+    const approvedIt = await carol.patch(`resource/SESSION/1/Approve/${r1}`, [{ op: 'replace', path: 'Approved', value: true }]);
+    assert(approvedIt.body?.isCommitted === true, 'Carol approves the request');
+    const row = (await carol.rows('Approve')).find((r) => r._id_ === r1);
+    assert(row?.Approved_32_by?._id_ === carolId, `the application records that Carol approved it (got ${show(row?.Approved_32_by)})`);
+    assert(!(await work(carol, 'approved')).some((v) => v.id === v1), 'and the violation is gone, with its atom');
+    assert(!(await bob.signals()).some((m) => m.includes(r1)), 'for Bob as well');
+
+    const withdrawn = await carol.patch(`resource/SESSION/1/Approve/${r1}`, [{ op: 'replace', path: 'Approved', value: false }]);
+    assert(withdrawn.body?.isCommitted === true, 'Carol withdraws her approval');
+    const after = (await carol.rows('Approve')).find((r) => r._id_ === r1);
+    assert(after?.Approved_32_by == null, 'the application forgets who approved it');
+    const w = (await work(carol, 'approved')).filter((v) => v.causer === carolId);
+    assert(w.length === 1 && w[0].liesWith === carolId,
+      `and the new violation lies with Carol, who caused it and may resolve it (got ${show(w)})`);
+  }
+
+  console.log('▶ A user who loses the role');
+  {
+    carol.headers['X-Auth-Request-Groups'] = 'Employee';
+    await carol.get('app/navbar');
+    const w = (await work(alice, 'approved')).filter((v) => v.causer === carolId);
+    assert(w.length === 1 && w[0].liesWith === 'approved',
+      `her work goes back to the basket (got ${show(w)})`);
+    assert((await bob.signals()).some((m) => m.includes(r1)), 'where Bob sees it');
+    carol.headers['X-Auth-Request-Groups'] = 'Approver';
+  }
+
+  console.log('▶ A user with two roles');
+  {
+    const dave = proxied('dave', 'Employee,Approver', 'Dave');
+    const daveId = await dave.actor();
+    const made = await dave.post('resource/SESSION/1/NewRequest');
+    const r2 = made.body?.content?._id_;
+    await dave.patch(`resource/SESSION/1/NewRequest/${r2}`, [{ op: 'replace', path: 'Amount', value: 5 }]);
+    const w = (await work(dave, 'approved')).filter((v) => v.causer === daveId);
+    assert(w.length === 1 && w[0].liesWith === daveId,
+      `a request of an employee who is an approver too lies with that user (got ${show(w)})`);
+    assert(!(await dave.signals()).some((m) => m.includes('awaits approval')), 'who does not see it while working as an employee');
+    await dave.activate('Approver');
+    assert((await dave.signals()).some((m) => m.includes(r2)), 'and sees it while working as an approver');
+    const own = await dave.patch(`resource/SESSION/1/Approve/${r2}`, [{ op: 'replace', path: 'Approved', value: true }]);
+    assert(own.body?.isCommitted === false, 'an invariant on the recorded actors holds: Dave cannot approve his own request');
+  }
+
+  console.log('▶ Work with a place of its own');
+  {
+    const frank = proxied('frank', 'Checker', 'Frank');
+    const frankId = await frank.actor();
+    const north = (await frank.post('resource/SESSION/1/Regions')).body?.content?._id_;
+    const south = (await frank.post('resource/SESSION/1/Regions')).body?.content?._id_;
+    const set = await frank.patch(`resource/SESSION/1/Regions/${north}`, [{ op: 'replace', path: 'Checker', value: frankId }]);
+    assert(set.body?.isCommitted === true, `Frank checks the requests of one region (got ${show(set.body?.notifications?.invariants ?? set.text.slice(0, 200))})`);
+
+    const r3 = (await alice.post('resource/SESSION/1/NewRequest')).body?.content?._id_;
+    await alice.patch(`resource/SESSION/1/NewRequest/${r3}`, [
+      { op: 'replace', path: 'Amount', value: 1 }, { op: 'replace', path: 'Region', value: north }]);
+    const r4 = (await alice.post('resource/SESSION/1/NewRequest')).body?.content?._id_;
+    await alice.patch(`resource/SESSION/1/NewRequest/${r4}`, [
+      { op: 'replace', path: 'Amount', value: 1 }, { op: 'replace', path: 'Region', value: south }]);
+
+    const w = await work(alice, 'checked');
+    assert(w.length === 2 && same(w.map((v) => v.liesWith).sort(), [frankId, 'checked'].sort()),
+      `a request of his region lies with Frank, and one of a region without a checker in the basket (got ${show(w)})`);
+    const sees = await frank.signals();
+    assert(sees.some((m) => m.includes(r3)) && sees.some((m) => m.includes(r4)), 'Frank sees both, as a checker');
+  }
+
+  console.log('▶ A visitor with a bearer token');
+  {
+    const grace = browser({ Authorization: `Bearer ${token({ sub: 'grace-0042', scp: ['Approver'], preferred_username: 'Grace' })}` });
+    const me = await grace.rows('Me');
+    assert(me.length === 1 && me[0]?.Name === 'Grace',
+      `has an actor whose name is a claim of the token (got ${show(me.map((m) => m.Name))})`);
+    assert((await grace.signals()).some((m) => m.includes('r0')), 'and sees the basket of her role');
+  }
+} finally {
+  identityService.close();
+}
+
+const failures = failureCount();
+console.log(failures === 0 ? '\nAll actor checks passed' : `\n${failures} actor check(s) failed`);
+process.exit(failures === 0 ? 0 : 1);

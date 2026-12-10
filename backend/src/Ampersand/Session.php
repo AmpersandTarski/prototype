@@ -9,6 +9,8 @@ namespace Ampersand;
 
 use Exception;
 use Ampersand\Core\Atom;
+use Ampersand\Interfacing\InterfaceExprObject;
+use Ampersand\Exception\NotDefined\NotDefinedException;
 use Psr\Log\LoggerInterface;
 use Ampersand\Core\Link;
 use Ampersand\Interfacing\Options;
@@ -91,6 +93,7 @@ class Session
         // With the door on, the request decides the roles (OK-32). They are determined before
         // anything is written, so that a refused token leaves no session behind.
         $doorRoles = Door::isEnabled($this->settings) ? $this->rolesAtTheDoor() : null;
+        $doorVisitor = $doorRoles !== null ? $this->visitorAtTheDoor() : null;
 
         $this->sessionAtom = $this->ampersandApp->getModel()->getSessionConcept()->makeAtom($this->id);
         $now = time();
@@ -157,6 +160,117 @@ class Session
 
         if ($doorRoles !== null) {
             $this->holdOnlyRoles($doorRoles);
+            $this->holdActor($doorVisitor, $doorRoles);
+        }
+    }
+
+    /**
+     * The visitor that this request presents at the door: its subject and its claims (OK-41).
+     *
+     * @return array{subject: string, claims: array<string, string[]>}|null
+     */
+    private function visitorAtTheDoor(): ?array
+    {
+        $issuer = $this->settings->get(Door::SETTING_TOKEN_ISSUER);
+        $keySet = is_string($issuer) && trim($issuer) !== '' ? DoorKeySet::forIssuer($issuer, $this->logger) : null;
+
+        return Door::visitorFromRequest($this->settings, $_SERVER, $keySet, $this->logger);
+    }
+
+    /**
+     * Link this session to the actor of its visitor, for a script that uses the concept ACTOR (OK-41).
+     *
+     * The compiler adds `sessionActor[SESSION*ACTOR]` and the relations that say who is a user and
+     * which roles a user may take to a script that names ACTOR or VIOLATION (Ampersand#1802). A
+     * script without them has no actors, and this function does nothing.
+     *
+     * The atom of the actor is derived from the subject of the visitor, so every visit of the same
+     * visitor gives the same atom. A visitor who presents no subject, or no role that the script
+     * declares, has no actor in this session: the session is anonymous. The roles of the actor are
+     * set on every request, because a rule of the script moves the work of a user who lost a role
+     * back to a work basket. The claims of the visitor are imported when the session gets its actor.
+     *
+     * @param array{subject: string, claims: array<string, string[]>}|null $visitor
+     * @param string[] $roleNames the roles that the request presents
+     */
+    private function holdActor(?array $visitor, array $roleNames): void
+    {
+        $model = $this->ampersandApp->getModel();
+        try {
+            $actorConcept = $model->getConcept(ProtoContext::CPT_ACTOR);
+            $sessionActor = $this->ampersandApp->getRelation(ProtoContext::REL_SESSION_ACTOR);
+            $isUser = $this->ampersandApp->getRelation(ProtoContext::REL_ACTOR_IS_USER);
+            $actorRoles = $this->ampersandApp->getRelation(ProtoContext::REL_ACTOR_ROLES);
+        } catch (NotDefinedException $e) {
+            return; // the script does not use actors
+        }
+
+        $roleNames = array_values(array_diff($roleNames, [ProtoContext::ROLE_ANONYMOUS]));
+        $actorAtom = $visitor === null ? null : $actorConcept->makeAtom(Door::actorId($visitor['subject']));
+        $loggedIn = $actorAtom !== null && !empty($roleNames);
+
+        // The actor of the session
+        $alreadyLinked = false;
+        foreach ($this->sessionAtom->getLinks($sessionActor) as $link) {
+            if ($loggedIn && $link->tgt()->getId() === $actorAtom->getId()) {
+                $alreadyLinked = true;
+            } else {
+                $link->delete();
+            }
+        }
+        if ($loggedIn && !$alreadyLinked) {
+            $actorAtom->add();
+            $actorAtom->link($actorAtom, $isUser)->add();
+            $this->sessionAtom->link($actorAtom, $sessionActor)->add();
+            $this->importClaims($actorAtom, $visitor['claims']);
+        }
+
+        // The roles that the actor may take: the roles of this request
+        if ($actorAtom === null || !$actorAtom->exists()) {
+            return;
+        }
+        $wanted = array_flip($roleNames);
+        foreach ($actorAtom->getLinks($actorRoles) as $link) {
+            $roleName = $link->tgt()->getId();
+            if (isset($wanted[$roleName])) {
+                unset($wanted[$roleName]);
+            } else {
+                $link->delete();
+            }
+        }
+        foreach (array_keys($wanted) as $roleName) {
+            $actorAtom->link($model->getRoleConcept()->makeAtom((string) $roleName), $actorRoles)->add();
+        }
+    }
+
+    /**
+     * Import the claims of a visitor through the API `ActorClaims`, if the script has one (OK-41).
+     *
+     * The API has `I[ACTOR]` as its term. Each field whose label is the name of a claim gets the
+     * values of that claim; a field of a claim that the visitor does not present is emptied.
+     *
+     * @param array<string, string[]> $claims
+     */
+    private function importClaims(Atom $actorAtom, array $claims): void
+    {
+        $model = $this->ampersandApp->getModel();
+        if (!$model->interfaceExists(ProtoContext::IFC_ACTOR_CLAIMS)) {
+            return;
+        }
+        $ifcObject = $model->getInterface(ProtoContext::IFC_ACTOR_CLAIMS)->getIfcObject();
+        if ($ifcObject->getSrcConcept()->name !== ProtoContext::CPT_ACTOR) {
+            $this->logger->warning("Door: the API ActorClaims does not start at ACTOR; no claims imported");
+            return;
+        }
+        foreach ($ifcObject->getSubinterfaces() as $field) {
+            if (!($field instanceof InterfaceExprObject)) {
+                continue;
+            }
+            try {
+                $field->replaceBySystem($actorAtom, $claims[$field->getIfcLabel()] ?? []);
+            } catch (\Throwable $e) {
+                $this->logger->warning("Door: claim '{$field->getIfcLabel()}' not imported: {$e->getMessage()}");
+            }
         }
     }
 

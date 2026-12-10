@@ -97,6 +97,22 @@ wait_for_web() {
   return 1
 }
 
+# Compile the model of a project into the working copy, which the stack mounts on /var/www.
+# The compiler is the one in the image, unless REG_HOST_COMPILER names a compiler on the host:
+# that serves work that changes the compiler and the framework together, before the compiler
+# has an image (for instance REG_HOST_COMPILER="$(cd ../Ampersand && stack exec which ampersand)").
+compile_model() {
+  local project="$1" model="$2"
+  if [ -n "${REG_HOST_COMPILER:-}" ]; then
+    "$REG_HOST_COMPILER" proto --no-frontend "$PROJECTS_DIR/$project/$model" \
+      --proto-dir "$REPO_ROOT/backend" --crud-defaults cRud
+  else
+    docker exec "reg-$project-prototype" sh -c \
+      "ampersand proto --no-frontend /var/www/test/projects/$project/$model \
+       --proto-dir /var/www/backend --crud-defaults cRud"
+  fi
+}
+
 # Verify one project. Prints its own progress; returns 0 = pass, 1 = fail, 2 = no spec,
 # 3 = known red (a failure the project declares in regression.conf).
 run_project() {
@@ -138,9 +154,7 @@ run_project_verify() {
     >/dev/null 2>&1
 
   step "compile $model"
-  if ! docker exec "reg-$project-prototype" sh -c \
-      "ampersand proto --no-frontend /var/www/test/projects/$project/$model \
-       --proto-dir /var/www/backend --crud-defaults cRud" >/dev/null 2>&1; then
+  if ! compile_model "$project" "$model" >/dev/null 2>&1; then
     log "  model did not compile"
     stack_down "$project"
     return 1

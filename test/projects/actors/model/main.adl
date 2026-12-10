@@ -1,0 +1,105 @@
+CONTEXT Actors IN ENGLISH
+
+-- Script for actors and work baskets (Ampersand#1802, OK-41 and OK-42).
+-- Employees request purchases and an approver approves each request.
+-- Every violation of a process rule lies with one actor: the user who caused it,
+-- a colleague who was given the work, or the work basket of the rule.
+
+REPRESENT Amount TYPE INTEGER
+REPRESENT Name, Email TYPE ALPHANUMERIC
+
+RELATION amount[Request*Amount] [UNI]
+RELATION isApproved[Request*Request] [PROP]
+RELATION region[Request*Region] [UNI]
+RELATION isChecked[Request*Request] [PROP]
+
+-- The application records who made a request and who approved it.
+RELATION requestedBy[Request*ACTOR] [UNI] RECORDS I[Request]
+RELATION approvedBy[Request*ACTOR] [UNI] RECORDS isApproved
+
+-- What the application takes from the token of a user, through the API ActorClaims.
+RELATION actorName[ACTOR*Name] [UNI]
+RELATION actorEmail[ACTOR*Email] [UNI]
+
+RULE hasAmount : I[Request] |- amount;amount~
+MEANING "Every purchase request has an amount."
+VIOLATION (TXT "Request ", SRC I, TXT " has no amount yet.")
+ROLE Employee MAINTAINS hasAmount
+
+RULE approved : I[Request] |- isApproved
+MEANING "Every purchase request is approved."
+VIOLATION (TXT "Request ", SRC I, TXT " awaits approval.")
+ROLE Approver MAINTAINS approved
+
+RULE fourEyes : approvedBy /\ requestedBy |- -V
+MEANING "Nobody approves their own purchase request."
+
+-- Work with an obvious place to go: a request of a region is checked by the checker of that region.
+RELATION checker[Region*ACTOR] [UNI]
+RULE checked : I[Request] /\ region;region~ |- isChecked
+MEANING "Every purchase request of a region is checked."
+VIOLATION (TXT "Request ", SRC I, TXT " awaits a check.")
+ROLE Checker MAINTAINS checked TO src;region;checker
+
+-- r0 is in the initial population: nobody caused its violations.
+POPULATION amount CONTAINS [ ("r0", 10) ]
+
+ENDCONTEXT
+
+API ActorClaims ON Actors : I[ACTOR] BOX
+  [ "preferred_username" : actorName
+  , "email"              : actorEmail
+  ]
+
+-- Who the session is. Anonymous may open it too, and finds it empty.
+INTERFACE Me ON Actors FOR Anonymous, Employee, Approver, Checker : "_SESSION";sessionActor cRud BOX <TABLE>
+  [ "Actor" : I          cRud
+  , "Name"  : actorName  cRud
+  , "Email" : actorEmail cRud
+  ]
+
+INTERFACE NewRequest ON Actors FOR Employee : "_SESSION";V[SESSION*Request] CRud BOX <TABLE>
+  [ "Request"      : I           cRud
+  , "Amount"       : amount      cRUd
+  , "Region"       : region      CRUd
+  , "Requested by" : requestedBy cRud
+  ]
+
+INTERFACE Approve ON Actors FOR Approver : "_SESSION";V[SESSION*Request] cRud BOX <TABLE>
+  [ "Request"     : I          cRud
+  , "Approved"    : isApproved cRUd
+  , "Approved by" : approvedBy cRud
+  ]
+
+INTERFACE MyApprovals ON Actors FOR Approver :
+  "_SESSION";sessionActor;liesWith~;I[VIOLATION OF approved] cRud BOX <TABLE>
+  [ "Request" : src      cRud
+  , "Causer"  : causer   cRud
+  , "Give to" : liesWith cRUd
+  ]
+
+INTERFACE Basket ON Actors FOR Approver :
+  "_SESSION";V[SESSION*ACTOR];"approved";liesWith~;I[VIOLATION OF approved] cRud BOX <TABLE>
+  [ "Request" : src      cRud
+  , "Causer"  : causer   cRud
+  , "Take"    : take     cRUd
+  , "Give to" : liesWith cRUd
+  ]
+
+INTERFACE Checks ON Actors FOR Checker :
+  "_SESSION";V[SESSION*Request] cRud BOX <TABLE>
+  [ "Request" : I         cRud
+  , "Checked" : isChecked cRUd
+  ]
+
+INTERFACE Regions ON Actors FOR Checker : "_SESSION";V[SESSION*Region] CRud BOX <TABLE>
+  [ "Region"  : I       cRud
+  , "Checker" : checker cRUd
+  ]
+
+-- Every violation with the place where it lies, for the spec to read as any role.
+INTERFACE AllWork ON Actors FOR Employee, Approver, Checker : "_SESSION";V[SESSION*VIOLATION] cRud BOX <TABLE>
+  [ "Violation" : I        cRud
+  , "Lies with" : liesWith cRud
+  , "Causer"    : causer   cRud
+  ]
