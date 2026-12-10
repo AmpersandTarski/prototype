@@ -56,9 +56,14 @@ The number of open violations is the number of signals that the approver reads a
 7. The invariant that keeps a violation with an eligible actor took half the time of a transaction in its first form.
    Reading the complement of the eligible actors through `liesWith` halved it: 179 ms became 91 ms at 4,000 violations.
 
+8. With 30 steps no conjunct dominates. The script has 578 conjuncts, and their violation queries take 118 ms together
+   on the stack with 3,145 open violations; the slowest takes 3 ms, and the rules of actors take 0.4 to 0.6 ms each.
+   A new request there takes 0.48 s, so most of its time is spent outside one evaluation of the conjuncts:
+   the ExecEngine makes thirty atoms and evaluates the affected conjuncts again after each of its runs.
+
 ## What is not measured
 
 - More than one user at a time.
 - A population of more than 4,005 open violations.
-- Which conjunct dominates with 30 steps; `time-conjuncts.py` on that stack answers it.
+- How the 0.48 s of a new request with 30 steps divides over the runs of the ExecEngine.
 - The cost of `TO` terms and of `draws`; the script has neither.
