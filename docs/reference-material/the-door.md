@@ -45,6 +45,49 @@ The first presented role becomes active, and a role that the visitor chose in th
 Because this happens on every request, a group that the administrator removes in the identity service closes the door at the next request.
 A role that the script declares only with `ROLE ... MAINTAINS` counts as well: the door adds its atom to the metapopulation, where the compiler leaves it out.
 
+## The actor of a session
+
+A script that names `ACTOR` or `VIOLATION` lets every violation of a process rule lie with one actor: the user who caused it, a colleague, or a work basket.
+The page "Actors and violations" in the Ampersand documentation describes that language; it needs a compiler from v6.7.0 on.
+The door tells such a script who the session is (design choice OK-41).
+
+| Setting | Environment variable | Meaning |
+| --- | --- | --- |
+| `session.door.userHeader` | `AMPERSAND_DOOR_USER_HEADER` | the header in which the proxy passes the subject of the visitor; default `X-Auth-Request-User` |
+| `session.door.claimHeaders` | `AMPERSAND_DOOR_CLAIM_HEADERS` | the claims that the proxy passes in headers, as `claim=Header`, separated by commas; default `email=X-Auth-Request-Email,preferred_username=X-Auth-Request-Preferred-Username` |
+
+- A request with a bearer token has the claim `sub` of the token as its subject, and the claims of the token.
+  Headers next to a token do not count.
+- A request without a token has the user header as its subject, and the claims of the claim headers.
+  These headers count under the same trust as the groups header.
+- A visitor with a subject and at least one role of the script is an actor.
+  The session is related to that actor in `sessionActor`, the actor is in `isUser`, and `actorRoles` holds the roles of the request.
+  The atom of the actor is an identifier of 32 characters that follows from the subject, so every visit of the same visitor has the same actor, and the atom does not show who it is.
+- A visitor without a subject, or without a role of the script, has no actor.
+
+The application knows of a role that the administrator took away at the next request of that user; from then on the work of that role no longer lies with that user.
+
+A script that wants to show who an actor is, declares an API with the name `ActorClaims`:
+
+```text
+RELATION actorName[ACTOR*Name] [UNI]
+RELATION actorEmail[ACTOR*Email] [UNI]
+
+API ActorClaims ON Purchases : I[ACTOR] BOX
+  [ "preferred_username" : actorName
+  , "email"              : actorEmail
+  ]
+```
+
+The label of a field is the name of a claim.
+When a session gets its actor, each field has the values of its claim, and a field of a claim that the visitor does not present is empty.
+A script without this API keeps no personal data of its users.
+
+With the door off no session has an actor.
+Every violation then lies in the work basket of its rule, where each session with a role that maintains the rule sees it.
+
+The signal of a violation reaches only the sessions that have its work, so the application evaluates those rules for the session that asks, at every read of the notifications, and keeps their violations outside the cache that all sessions share (design choice OK-42).
+
 ## Access from every allowed role
 
 By default, a session opens the interfaces of its one active role, and a role-less interface opens for every role except Anonymous.

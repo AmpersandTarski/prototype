@@ -37,6 +37,12 @@ interface StorageInterface
 
     public function reinstallStorage(Model $model): void;
 
+    /**
+     * Called when the installer has stored the initial population, for a storage that plans its
+     * queries with what it knows of the size of its tables (OK-43).
+     */
+    public function refreshStatistics(): void;
+
     public function addToModelVersionHistory(Model $model): void;
 
     public function getInstalledModelHash(): string;

@@ -164,6 +164,19 @@ class Conjunct
     }
 
     /**
+     * Whether the violations of this conjunct depend on the session that asks.
+     *
+     * The compiler writes `"_SESSION"` in a term as the placeholder _SESSION in the query, for example
+     * in a process rule that it restricts to the violations that the session may see (Ampersand#1802).
+     * The violations of such a conjunct differ per session, so they are evaluated for the session that
+     * asks and are never read from or written to the cache that all sessions share (OK-42).
+     */
+    public function dependsOnSession(): bool
+    {
+        return str_contains($this->query, '_SESSION');
+    }
+
+    /**
      * Get query to evaluate conjunct violations
      */
     public function getQuery(): string
@@ -197,8 +210,8 @@ class Conjunct
             return [];
         }
         
-        // If re-evaluation is forced
-        if ($forceReEvaluation || !$this->cacheItem->isHit()) {
+        // If re-evaluation is forced, or the answer depends on the session that asks (OK-42)
+        if ($forceReEvaluation || $this->dependsOnSession() || !$this->cacheItem->isHit()) {
             $this->evaluate();
             return $this->cacheItem->get();
         }
@@ -226,7 +239,10 @@ class Conjunct
 
                 $this->isEvaluated = true;
                 $this->cacheItem->set($violations);
-                $this->cachePool->saveDeferred($this->cacheItem);
+                // The violations of a session-dependent conjunct are not for other sessions (OK-42)
+                if (!$this->dependsOnSession()) {
+                    $this->cachePool->saveDeferred($this->cacheItem);
+                }
 
                 // Stamp this evaluation with the transaction's mutation counter, so the
                 // transaction close can skip a re-evaluation when nothing changed since.
@@ -253,7 +269,7 @@ class Conjunct
         // Delta-maintained cache rows are already correct in the database
         // (updated inside the open transaction); a wholesale replace from the
         // unevaluated in-memory item would be wasted work at best.
-        if ($this->maintainedByDelta) {
+        if ($this->maintainedByDelta || $this->dependsOnSession()) {
             return;
         }
         $this->cachePool->save($this->cacheItem);
@@ -265,7 +281,8 @@ class Conjunct
      */
     public function hasDeltaQueries(): bool
     {
-        return $this->deltaQueries !== null;
+        // The delta protocol maintains the shared cache, which a session-dependent conjunct does not use (OK-42)
+        return $this->deltaQueries !== null && !$this->dependsOnSession();
     }
 
     /**

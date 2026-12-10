@@ -10,6 +10,42 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.0 (10 December 2026)
+
+* **The image is built with compiler v6.7.0** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.0`), which brings
+  actors and work baskets (Ampersand#1802). Since compiler v6.4.0 a declared name holds no dot, so a script that
+  declares a name such as `aap.Person` needs another name; the regression project `project-administration` was
+  rewritten for it.
+* **With the door on, a session has the actor of its visitor (prototype#590, OK-41).** A script that names `ACTOR`
+  or `VIOLATION` lets every violation of a process rule lie with one actor: the user who caused it, a colleague
+  who was given the work, or a work basket. The door tells such a script who the session is. The subject of the
+  visitor is the claim `sub` of a bearer token, or the header of the new setting `session.door.userHeader`
+  (default `X-Auth-Request-User`) of a trusted proxy. A visitor with a subject and a role of the script gets one
+  atom of `ACTOR`, an identifier that follows from the subject, in `sessionActor`, `isUser` and `actorRoles`. A
+  script that declares an API with the name `ActorClaims` gets the claims of the visitor in the fields whose
+  labels name them; the new setting `session.door.claimHeaders` says in which headers a proxy passes claims. A
+  token wins over headers that say something else. With the door off, and in a script without `ACTOR`, nothing
+  changes. `docs/reference-material/the-door.md` describes it; the regression project `actors` and
+  `test/unit/DoorTest.php` guard it.
+* **A rule over `"_SESSION"` is evaluated for the session that asks (OK-42).** The violations of a conjunct whose
+  query names the session are no longer kept in the cache that all sessions share, so the signal of work that lies
+  with one user does not reach another. A script that already had such a rule now gets the violations of the
+  session that asks. On the regression project `actors` a read of the notifications takes 20 ms with and without
+  this change; the cost grows with the population of such a rule, because its query runs at every read.
+* **An installation ends with `ANALYZE TABLE` on every table (OK-43).** MariaDB planned the queries after an
+  installation for the empty tables it had opened, so a prototype with a large initial population was slow until
+  the database was restarted. On a script with 500 requests and the rules for actors, a new request took 2.6 s
+  and now takes 0.11 s.
+* **What actors cost.** The rules that the compiler adds for actors are evaluated in every transaction, and their
+  cost grows with the number of open violations of process rules. On a script of purchase requests with two
+  approval steps, with 4,000 open violations, a new request takes 0.27 s with actors and 0.04 s without, an
+  approval 0.19 s against 0.05 s, and a read of the notifications 70 ms against 24 ms. Installing takes 3 to 8 ms
+  for every violation of a process rule in the initial population (19 s against 5 s for 4,000), so an initial
+  population with tens of thousands of them takes minutes. `memorybank/actors-transaction-time/` holds the
+  scripts and `results.md` the measurements.
+* `test/run-regression.sh` compiles a project with the compiler of the host when `REG_HOST_COMPILER` names one,
+  so that a change of the compiler is tested against the framework before the compiler is released.
+
 ## v3.2.0 (4 December 2026)
 
 * **A full-text search result offers only the interfaces on the most specific concepts that can open it

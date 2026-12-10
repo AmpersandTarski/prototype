@@ -82,7 +82,8 @@ class RuleEngine
         $hits = $nonHits = [];
         foreach ($conjuncts as $conjunct) {
             /** @var \Ampersand\Rule\Conjunct $conjunct */
-            if ($cache->getItem($conjunct->getId())->isHit()) {
+            // A conjunct that depends on the session is evaluated for the session that asks (OK-42)
+            if (!$conjunct->dependsOnSession() && $cache->getItem($conjunct->getId())->isHit()) {
                 $hits[] = $conjunct->getId();
             } else {
                 $nonHits[] = $conjunct;

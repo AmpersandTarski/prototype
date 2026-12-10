@@ -15,7 +15,8 @@ abstract class ProtoContext
         CPT_NAV_MENU        = 'PrototypeContext.NavMenu',
         CPT_NAV_ITEM        = 'PrototypeContext.NavMenuItem',
         CPT_DATETIME        = 'PrototypeContext.DateTime',
-        CPT_SESSION         = 'SESSION';
+        CPT_SESSION         = 'SESSION',
+        CPT_ACTOR           = 'ACTOR'; // only in a script that uses actors (OK-41)
 
     const CONCEPTS = [
         self::CPT_ROLE,
@@ -43,6 +44,16 @@ abstract class ProtoContext
         REL_NAV_IFC                 = 'PrototypeContext.ifc[PrototypeContext.NavMenuItem*PrototypeContext.Interface]',
         REL_NAV_SEQ_NR              = 'PrototypeContext.seqNr[PrototypeContext.NavMenuItem*PrototypeContext.SeqNr]',
         REL_NAV_SUB_OF              = 'PrototypeContext.isSubItemOf[PrototypeContext.NavMenuItem*PrototypeContext.NavMenuItem]';
+
+    // Relations of actors, which the compiler adds to a script that uses the concept ACTOR (OK-41, Ampersand#1802)
+    const
+        REL_SESSION_ACTOR           = 'sessionActor[SESSION*ACTOR]',
+        REL_ACTOR_IS_USER           = 'isUser[ACTOR*ACTOR]',
+        REL_ACTOR_ROLES             = 'actorRoles[ACTOR*PrototypeContext.Role]';
+
+    // The API through which the claims of a visitor are imported, if the script has one
+    const
+        IFC_ACTOR_CLAIMS            = 'ActorClaims';
 
     const RELATIONS = [
         self::REL_IFC_ROLES,

@@ -55,6 +55,8 @@ settings:
   session.door.tokenIssuer: null # address of the identity service that signs machine tokens, e.g. https://id.example.org
   session.door.tokenAudience: null # address under which the application is registered as an API at the identity service
   session.door.trustedProxies: null # optional: addresses or ranges (10.0.0.0/8) from which the groups header is believed
+  session.door.userHeader: X-Auth-Request-User # header in which the proxy passes the subject of the visitor; a script with the concept ACTOR gets an actor from it (OK-41)
+  session.door.claimHeaders: email=X-Auth-Request-Email,preferred_username=X-Auth-Request-Preferred-Username # claims of the visitor that the proxy passes in headers, as claim=Header
   session.cookieSecure: auto # Secure flag of the session cookie: 'auto' (when the request arrives over HTTPS, also behind a proxy that sends X-Forwarded-Proto), true or false. Use true in production (env AMPERSAND_SESSION_COOKIE_SECURE)
 
   ### Config for core classes: Concepts, Atoms, Relations and Links

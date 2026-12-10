@@ -264,5 +264,58 @@ check("a configuration that names another issuer yields no keys",
     roles(settings(), ['HTTP_AUTHORIZATION' => 'Bearer ' . token($key)], $liarKeys),
     'refused: The bearer token cannot be checked: the keys of the identity service are not available');
 
+echo "The visitor of a request (OK-41)\n";
+/** The visitor of a request, or the message of the exception it raised. */
+function visitor(Settings $settings, array $server, ?DoorKeySet $keySet = null): array|string|null
+{
+    try {
+        return Door::visitorFromRequest($settings, $server, $keySet, new NullLogger());
+    } catch (InvalidTokenException $e) {
+        return 'refused: ' . $e->getMessage();
+    }
+}
+$claimSettings = settings([Door::SETTING_CLAIM_HEADERS => 'preferred_username=X-Auth-Request-Preferred-Username, email=X-Auth-Request-Email']);
+check("a request without a subject has no visitor", visitor($claimSettings, ['HTTP_X_AUTH_REQUEST_GROUPS' => 'Editor']), null);
+check("an empty user header is no visitor", visitor($claimSettings, ['HTTP_X_AUTH_REQUEST_USER' => ' ']), null);
+check("the user header gives the subject, and the configured headers give the claims",
+    visitor($claimSettings, [
+        'HTTP_X_AUTH_REQUEST_USER' => 'alice',
+        'HTTP_X_AUTH_REQUEST_PREFERRED_USERNAME' => 'Alice',
+        'HTTP_X_AUTH_REQUEST_EMAIL' => 'alice@example.org',
+        'HTTP_X_AUTH_REQUEST_GROUPS' => 'Editor, Reader',
+        'HTTP_X_AUTH_REQUEST_ACCESS_TOKEN' => 'not-a-claim',
+    ]),
+    ['subject' => 'alice', 'claims' => [
+        'sub' => ['alice'], 'preferred_username' => ['Alice'], 'email' => ['alice@example.org'], 'groups' => ['Editor', 'Reader']]]);
+check("without the setting, the headers for e-mail address and user name give claims",
+    visitor(settings(), ['HTTP_X_AUTH_REQUEST_USER' => 'alice', 'HTTP_X_AUTH_REQUEST_EMAIL' => 'alice@example.org']),
+    ['subject' => 'alice', 'claims' => ['sub' => ['alice'], 'email' => ['alice@example.org']]]);
+check("a header that the setting does not name is no claim",
+    visitor(settings([Door::SETTING_CLAIM_HEADERS => 'preferred_username=X-Auth-Request-Preferred-Username']),
+        ['HTTP_X_AUTH_REQUEST_USER' => 'alice', 'HTTP_X_AUTH_REQUEST_EMAIL' => 'alice@example.org']),
+    ['subject' => 'alice', 'claims' => ['sub' => ['alice']]]);
+check("the user header of an address outside the trusted proxies is no visitor",
+    visitor($trusted, ['REMOTE_ADDR' => '172.19.0.1', 'HTTP_X_AUTH_REQUEST_USER' => 'alice']), null);
+$byToken = visitor($claimSettings, [
+    'HTTP_AUTHORIZATION' => 'Bearer ' . token($key, ['sub' => 'grace-0042', 'preferred_username' => 'Grace', 'nested' => ['a' => ['b' => 1]], 'verified' => true]),
+    'HTTP_X_AUTH_REQUEST_USER' => 'bob',
+    'HTTP_X_AUTH_REQUEST_PREFERRED_USERNAME' => 'Bob',
+    'HTTP_X_AUTH_REQUEST_EMAIL' => 'bob@example.org',
+], $keys);
+check("with a token, the subject is the one of the token, whatever the headers say", $byToken['subject'] ?? $byToken, 'grace-0042');
+check("and so are the claims", [$byToken['claims']['preferred_username'] ?? null, $byToken['claims']['email'] ?? null], [['Grace'], null]);
+check("a boolean claim is a text, and a claim that is no text or list of texts is left out",
+    [$byToken['claims']['verified'] ?? null, array_key_exists('nested', $byToken['claims'] ?? [])], [['true'], false]);
+check("a token without a subject is no visitor",
+    visitor($claimSettings, ['HTTP_AUTHORIZATION' => 'Bearer ' . token($key)], $keys), null);
+$otherKey = keyPair('key-1');
+check("a token that fails a check is refused, and the headers next to it give no visitor",
+    visitor($claimSettings, ['HTTP_AUTHORIZATION' => 'Bearer ' . token($otherKey, ['sub' => 'grace-0042']), 'HTTP_X_AUTH_REQUEST_USER' => 'bob'], $keys),
+    'refused: The bearer token was not accepted: its signature does not match');
+check("the atom of an actor is the same at every visit", Door::actorId('alice'), Door::actorId('alice'));
+check("differs per subject", Door::actorId('alice') === Door::actorId('bob'), false);
+check("and is an identifier of 32 characters that does not hold the subject",
+    [preg_match('/^[0-9a-f]{32}$/', Door::actorId('alice@example.org')), str_contains(Door::actorId('alice@example.org'), 'alice')], [1, false]);
+
 echo "\n{$pass} checks passed, {$fail} failed\n";
 exit($fail === 0 ? 0 : 1);

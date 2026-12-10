@@ -36,6 +36,11 @@ use Throwable;
  * Only roles that the script declares count, and never the roles of the framework itself
  * (ExecEngine, SYSTEM) or the wildcard Any. The header is believed because the proxy is the only
  * way in; `session.door.trustedProxies` narrows that further to the addresses of the proxy.
+ *
+ * The door also tells which actor the visitor is, for a script that uses the concept ACTOR (OK-41):
+ * the claim `sub` of a bearer token, or otherwise the header named by `session.door.userHeader`.
+ * The application derives an atom from that subject and does not store the subject itself. A request
+ * that presents no subject has no actor, and its session is anonymous.
  */
 final class Door
 {
@@ -44,6 +49,8 @@ final class Door
     public const SETTING_TOKEN_ISSUER = 'session.door.tokenIssuer';
     public const SETTING_TOKEN_AUDIENCE = 'session.door.tokenAudience';
     public const SETTING_TRUSTED_PROXIES = 'session.door.trustedProxies';
+    public const SETTING_USER_HEADER = 'session.door.userHeader';
+    public const SETTING_CLAIM_HEADERS = 'session.door.claimHeaders';
 
     public const MODE_PROXY = 'proxy';
 
@@ -100,6 +107,118 @@ final class Door
         }
 
         return self::filterRoles($presented, $declaredRoles);
+    }
+
+    /**
+     * The visitor of this request: the subject it presents and its claims, or null when it presents
+     * no subject. A bearer token presents its claim `sub` and all its claims; otherwise a trusted
+     * proxy presents the subject in the header `session.door.userHeader` and the claims in the
+     * headers of `session.door.claimHeaders`.
+     *
+     * @return array{subject: string, claims: array<string, string[]>}|null
+     * @throws InvalidTokenException when the request carries a bearer token that fails a check
+     */
+    public static function visitorFromRequest(
+        Settings $settings,
+        array $serverParams,
+        ?DoorKeySet $keySet = null,
+        ?LoggerInterface $logger = null
+    ): ?array {
+        $token = self::bearerToken($serverParams);
+        if ($token !== null) {
+            if ($keySet === null) {
+                throw new InvalidTokenException("The application cannot check bearer tokens: no token issuer is configured");
+            }
+            $claims = self::claimsOfToken($token, $settings, $keySet, $logger);
+            $subject = $claims->sub ?? null;
+            if (!is_string($subject) || trim($subject) === '') {
+                return null;
+            }
+            return ['subject' => trim($subject), 'claims' => self::normaliseClaims((array) $claims)];
+        }
+
+        if (!self::fromTrustedProxy($settings, $serverParams)) {
+            return null;
+        }
+        $subject = self::headerValue($serverParams, (string) $settings->get(self::SETTING_USER_HEADER, 'X-Auth-Request-User'));
+        if ($subject === null || $subject === '') {
+            return null;
+        }
+
+        $claims = ['sub' => $subject];
+        foreach (self::claimHeaders($settings) as $claim => $headerName) {
+            $value = self::headerValue($serverParams, $headerName);
+            if ($value !== null && $value !== '') {
+                $claims[$claim] = $value;
+            }
+        }
+        $groups = self::headerValue($serverParams, (string) $settings->get(self::SETTING_GROUPS_HEADER, 'X-Auth-Request-Groups'));
+        if ($groups !== null) {
+            $claims['groups'] = array_values(array_filter(array_map('trim', explode(',', $groups)), fn (string $name) => $name !== ''));
+        }
+        return ['subject' => $subject, 'claims' => self::normaliseClaims($claims)];
+    }
+
+    /**
+     * The atom of ACTOR that stands for a subject: the same atom at every visit, and not the subject itself.
+     */
+    public static function actorId(string $subject): string
+    {
+        return substr(hash('sha256', $subject), 0, 32);
+    }
+
+    /**
+     * The headers in which the proxy passes claims of the visitor, as claim => header.
+     * The setting is a list written as `claim=Header`, comma-separated, or a map.
+     *
+     * @return array<string, string>
+     */
+    private static function claimHeaders(Settings $settings): array
+    {
+        $setting = $settings->get(self::SETTING_CLAIM_HEADERS);
+        if (is_string($setting)) {
+            $map = [];
+            foreach (explode(',', $setting) as $entry) {
+                [$claim, $header] = array_pad(explode('=', $entry, 2), 2, '');
+                if (trim($claim) !== '' && trim($header) !== '') {
+                    $map[trim($claim)] = trim($header);
+                }
+            }
+            return $map;
+        }
+        return is_array($setting) ? array_filter($setting, 'is_string') : [];
+    }
+
+    private static function headerValue(array $serverParams, string $headerName): ?string
+    {
+        $serverParam = 'HTTP_' . strtoupper(str_replace('-', '_', $headerName));
+        return array_key_exists($serverParam, $serverParams) ? trim((string) $serverParams[$serverParam]) : null;
+    }
+
+    /**
+     * Claims as a script can store them: every claim a list of texts. A claim that is no text,
+     * number or boolean, or no list of those, is left out.
+     *
+     * @return array<string, string[]>
+     */
+    private static function normaliseClaims(array $claims): array
+    {
+        $result = [];
+        foreach ($claims as $claim => $value) {
+            $values = is_array($value) ? $value : [$value];
+            $texts = [];
+            foreach ($values as $v) {
+                if (is_string($v) || is_int($v) || is_float($v)) {
+                    $texts[] = (string) $v;
+                } elseif (is_bool($v)) {
+                    $texts[] = $v ? 'true' : 'false';
+                }
+            }
+            if (!empty($texts)) {
+                $result[(string) $claim] = $texts;
+            }
+        }
+        return $result;
     }
 
     /**
@@ -219,6 +338,28 @@ final class Door
      */
     public static function rolesFromToken(string $token, Settings $settings, DoorKeySet $keySet, ?LoggerInterface $logger = null): array
     {
+        $claims = self::claimsOfToken($token, $settings, $keySet, $logger);
+
+        if (isset($claims->scp) && is_array($claims->scp)) {
+            $roles = $claims->scp;
+        } elseif (isset($claims->scope) && is_string($claims->scope)) {
+            $roles = preg_split('/\s+/', trim($claims->scope), -1, PREG_SPLIT_NO_EMPTY);
+        } else {
+            $roles = [];
+        }
+
+        return array_values(array_filter($roles, 'is_string'));
+    }
+
+    /**
+     * The claims of a bearer token, after the checks of signature, algorithm, issuer, audience and time.
+     * A request asks for them twice, for the roles and for the visitor, and each time every check is done:
+     * an answer that is kept would outlive the key set and the settings it was checked with.
+     *
+     * @throws InvalidTokenException
+     */
+    private static function claimsOfToken(string $token, Settings $settings, DoorKeySet $keySet, ?LoggerInterface $logger = null): object
+    {
         $issuer = self::normaliseUrl($settings->get(self::SETTING_TOKEN_ISSUER));
         $audience = self::normaliseUrl($settings->get(self::SETTING_TOKEN_AUDIENCE));
         if ($issuer === '' || $audience === '') {
@@ -241,15 +382,7 @@ final class Door
             throw new InvalidTokenException("The bearer token was not accepted: it has no expiry");
         }
 
-        if (isset($claims->scp) && is_array($claims->scp)) {
-            $roles = $claims->scp;
-        } elseif (isset($claims->scope) && is_string($claims->scope)) {
-            $roles = preg_split('/\s+/', trim($claims->scope), -1, PREG_SPLIT_NO_EMPTY);
-        } else {
-            $roles = [];
-        }
-
-        return array_values(array_filter($roles, 'is_string'));
+        return $claims;
     }
 
     /**

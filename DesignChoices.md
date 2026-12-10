@@ -1451,6 +1451,143 @@ Impact in productie: none for a prototype that does not set the setting.
 
 ---
 
+**With the door on, a session of a visitor who presents a role of the script has the actor of that visitor: an atom of `ACTOR` that follows from the subject, the same at every visit**
+OK-41 · geldig · 2026-12-10 · herkomst: prototype#590, Ampersand#1802, Stef Joosten (the decisions about `ACTOR` and work baskets of December 2026), OK-32
+
+In a script with the concept `ACTOR`, and with the door on, every request relates its session through
+`sessionActor` to one atom of `ACTOR`. That atom is the first 32 hexadecimal characters of the SHA-256 of
+the subject of the visitor. The subject is the claim `sub` of a bearer token that passed the checks of
+OK-32, and without a token the header `session.door.userHeader` of a trusted proxy. A visitor without a
+subject, or without a role that the script declares, has no actor, and the session is anonymous. The
+actor is in `isUser`, and `actorRoles` holds exactly the roles of the request. The claims of the visitor
+are in the relations that the API `ActorClaims` of the script names, from the moment the session gets its
+actor.
+
+Overwegingen:
+
+1. The purpose is that a violation of a process rule lies with the user who caused it (Ampersand#1802).
+   The compiler states that in rules over `sessionActor`, so the framework says who the session is, and
+   the same person in two browsers is one actor.
+2. The atom follows from the subject and is not the subject. An atom appears in addresses and in the log,
+   and a subject can be an e-mail address. A hash needs no table that maps subjects to atoms, and 128 bits
+   keep two subjects apart.
+3. A token wins over the headers of a proxy, in the subject and in every claim. The token is the word of
+   the identity service that the framework checks itself; a header next to it is the word of whoever sent
+   the request. `test/unit/DoorTest.php` and the spec of `test/projects/actors` guard this.
+4. A visitor without a role of the script has no actor. Such a visitor can open nothing but what
+   Anonymous may open, and `ACTOR` would otherwise hold everyone who ever passed the identity service.
+5. `actorRoles` follows the request, on every request, because a rule of the compiler returns the work
+   of a user who lost a role to the work basket of the rule. The application learns of a role that the
+   administrator took away at the next request of that user; until then the work lies with that user.
+6. The claims reach the script through an API of the script, `ActorClaims`, with `I[ACTOR]` as its term
+   and the name of a claim as the label of a field. The script thereby chooses which personal data it
+   keeps, and in which relation. A field of a claim that the visitor does not present is empty. The
+   framework writes these fields itself, whatever their CRUD says, because no role of a user writes them.
+7. The claims are read when the session gets its actor and not at every request, which saves a
+   comparison per field per request. A name that changes in the identity service arrives with the next
+   session.
+8. Every check of a token is done each time the claims are asked, twice per request. An answer that the
+   framework kept for the second question outlived the key set and the settings it was checked with:
+   `test/unit/DoorTest.php` accepted a token with an unknown key through it.
+9. Rejected: relations for name and e-mail address that the compiler adds to every script with `ACTOR`.
+   Every such script would keep personal data, also one that needs only to tell users apart.
+10. Rejected: an actor from a login module of the framework. The application would know accounts again,
+    which OK-32 placed outside it.
+11. With the door off no session has an actor. A violation then has no causer and lies in the work basket
+    of its rule, which every session with a role that maintains the rule sees: the behaviour of a script
+    without actors.
+
+Impact op de specificatie: none in the framework. A script that wants the name or another claim of its
+users declares `API ActorClaims ON <context> : I[ACTOR] BOX [ "<claim>" : <relation> ]`.
+
+Impact in productie: two settings, `session.door.userHeader` (default `X-Auth-Request-User`) and
+`session.door.claimHeaders` (default the e-mail address and the user name as oauth2-proxy passes them),
+with the environment variables `AMPERSAND_DOOR_USER_HEADER` and `AMPERSAND_DOOR_CLAIM_HEADERS`. The proxy
+passes the subject in the user header; the header counts under the same trust as the groups header.
+`ACTOR` holds one atom per visitor who ever presented a role. A script without `ACTOR`, and a prototype
+with the door off, behave as before.
+
+Technisch: `Door::visitorFromRequest` and `Door::actorId` give the visitor and the atom. `Session::holdActor`
+maintains `sessionActor`, `isUser` and `actorRoles`, and `Session::importClaims` writes the claims with
+`InterfaceExprObject::replaceBySystem`. `ProtoContext` names the relations that the compiler adds.
+
+---
+
+**The violations of a conjunct whose query names the session are evaluated for the session that asks, and stay outside the cache that all sessions share**
+OK-42 · geldig · 2026-12-10 · herkomst: prototype#590, Ampersand#1802, OK-41
+
+A conjunct whose query contains `_SESSION` is evaluated every time its violations are read, and its
+violations are not in the conjunct cache. Every other conjunct is cached as before.
+
+Overwegingen:
+
+1. The purpose is that the signal of a violation reaches only the sessions of the actor it lies with.
+   The compiler states that in the rule itself, as a term over `"_SESSION";sessionActor`, so the
+   violations of such a rule differ per session.
+2. The cache keeps the violations of a conjunct under the name of the conjunct, for all sessions. With
+   `Conjunct::dependsOnSession` answering false, five checks of the spec of `test/projects/actors` fail:
+   a colleague sees the work that lies with someone else.
+3. The cost is a query per such conjunct per read of `app/notifications`. In `test/projects/actors`, with
+   four process rules and about ten requests, that read takes 20 ms with and without this choice (median
+   of 40 reads). The cost grows with the population of the rule, where a cached conjunct costs a lookup:
+   with 4,005 open violations the read takes 70 ms, against 24 ms for the same script without actors
+   (`memorybank/actors-transaction-time/results.md`).
+4. A script that already had a rule over `"_SESSION"` gets the violations of the session that asks,
+   where it used to get those of the session that filled the cache.
+5. Rejected: a cache per session. Every transaction that touches the rule would empty the entry of every
+   session, and under the door a machine starts a session per request.
+6. Rejected: selecting the signals of a session in PHP, by actor. The framework would then know the
+   meaning of `liesWith` and `draws`, which belongs to the script that the compiler generates.
+
+Impact op de specificatie: none.
+
+Impact in productie: a prototype without a rule over `"_SESSION"` behaves as before. One with actors
+evaluates the signal rules of the session at every read of the notifications.
+
+Technisch: `Conjunct::dependsOnSession`, read in `Conjunct::getViolations`, `Conjunct::evaluate` and
+`RuleEngine::getConjunctViolations`.
+
+---
+
+**After the installer has stored the initial population, the database measures its tables again**
+OK-43 · geldig · 2026-12-10 · herkomst: prototype#590, the measurement of transaction time for Ampersand#1802 (10 December 2026)
+
+At the end of a reinstallation, after the transaction of the initial population and before the first
+evaluation of all conjuncts, the application runs `ANALYZE TABLE` on every base table of its database.
+
+Overwegingen:
+
+1. The purpose is that the first transactions after an installation are planned for the tables as they
+   are. MariaDB plans a query with the statistics a table had when it was opened. The installer opens
+   every table empty and fills it in one transaction, so a join between two filled tables is planned as
+   a join with an empty one, without an index, until the table is analysed or opened again.
+2. Measured on a script with 500 requests in the initial population and the rules that the compiler adds
+   for actors: the violation queries of all conjuncts took 1142 ms together, and 52 ms after
+   `ANALYZE TABLE`; a new request took 2.6 s, and 0.13 s with this choice
+   (`memorybank/actors-transaction-time/results.md`). A restart of the database gave
+   the same plans as `ANALYZE TABLE`, and a prototype that grew to 400 requests one transaction at a time
+   never had the slow plans.
+3. The statistics that InnoDB keeps on disk were current within seconds of the installation
+   (`mysql.innodb_table_stats`), and the plans stayed as they were. So the remedy is a statement of the
+   application and not a setting of the database.
+4. The cost is one statement at the end of an installation, which samples each table.
+5. A transaction that stores a large population in a running prototype, such as an import, can leave the
+   tables in the same state. That case is not measured; prototype#591 asks for the measurement.
+6. Rejected: an index hint or another form of the queries in the compiler. The queries are planned well
+   once the statistics are right, and a hint fixes the plan also where another plan is better.
+7. Rejected: `FLUSH TABLES`. It asks the privilege RELOAD of the database user and closes the tables of
+   every other application on the server.
+
+Impact op de specificatie: none.
+
+Impact in productie: an installation ends with `ANALYZE TABLE`, which the database user of the application
+may run with the rights it has on its own tables. Views on tables of another context are left out.
+
+Technisch: `StorageInterface::refreshStatistics`, implemented by `MysqlDB` and called in
+`AmpersandApp::reinstall`.
+
+---
+
 **Every database connection writes as MariaDB 10.6 did: `innodb_snapshot_isolation` is OFF**
 OK-36 · geldig · 2026-11-28 · herkomst: AmpersandTarski/prototype#555 (the move to MariaDB 12.3), the runs of `test/session-gc` on 27 November 2026, Stef Joosten (28 November 2026: "Je moet het gewoon oplossen!")
 

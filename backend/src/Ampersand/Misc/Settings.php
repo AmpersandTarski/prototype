@@ -112,6 +112,16 @@ class Settings
         'AMPERSAND_DOOR_TRUSTED_PROXIES' => [
             'key' => Door::SETTING_TRUSTED_PROXIES,
             'bool' => false
+        ],
+        // Header in which the proxy passes the subject of the visitor (OK-41).
+        'AMPERSAND_DOOR_USER_HEADER' => [
+            'key' => Door::SETTING_USER_HEADER,
+            'bool' => false
+        ],
+        // Claims of the visitor that the proxy passes in headers, as claim=Header, comma-separated (OK-41).
+        'AMPERSAND_DOOR_CLAIM_HEADERS' => [
+            'key' => Door::SETTING_CLAIM_HEADERS,
+            'bool' => false
         ]
     ];
 

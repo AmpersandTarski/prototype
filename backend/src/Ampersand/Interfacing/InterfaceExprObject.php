@@ -8,6 +8,7 @@
 namespace Ampersand\Interfacing;
 
 use Ampersand\Core\Atom;
+use Ampersand\Core\Link;
 use Ampersand\Core\Concept;
 use Ampersand\Core\Relation;
 use Ampersand\Core\SrcOrTgt;
@@ -644,6 +645,36 @@ class InterfaceExprObject extends AbstractIfcObject implements InterfaceObjectIn
         $src->link($tgt, $this->relation(), $this->relationIsFlipped ?? false)->add();
         
         return $tgt;
+    }
+
+    /**
+     * Replace what this field holds for a source atom by the given values, as the application itself
+     * does when it imports the claims of a visitor (OK-41). No CRUD rights apply, because the caller
+     * is the application and not a user. Nothing is written when the field already holds the values.
+     *
+     * @param string[] $values
+     */
+    public function replaceBySystem(Atom $src, array $values): void
+    {
+        if (!$this->isEditable()) {
+            throw new MethodNotAllowedException("Interface is not editable " . $this->getPath());
+        }
+        $flipped = $this->relationIsFlipped ?? false;
+        $current = array_map(
+            fn (Link $link) => $flipped ? $link->src()->getId() : $link->tgt()->getId(),
+            $src->getLinks($this->relation(), $flipped)
+        );
+        $values = array_values(array_unique($values));
+        if (empty(array_diff($current, $values)) && empty(array_diff($values, $current))) {
+            return;
+        }
+
+        $this->relation()->deleteAllLinks($src, ($flipped ? SrcOrTgt::TGT : SrcOrTgt::SRC));
+        foreach ($values as $value) {
+            $tgt = new Atom($value, $this->tgtConcept);
+            $tgt->add();
+            $src->link($tgt, $this->relation(), $flipped)->add();
+        }
     }
 
     /**

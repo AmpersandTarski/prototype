@@ -20,22 +20,23 @@ CONTEXT ProjectAdministration LABEL "Project Administration" IN ENGLISH
   RELATION personEmail        [Person*Email]          [UNI]
   RELATION workswith          [Person*Person]         [IRF,SYM]
 
-  -- A namespaced twin of Person, to exercise dotted (namespaced) names next to plain ones.
-  CONCEPT aap.Person "Person"
-  RELATION person             [aap.Person*Person]     [UNI]
-  RELATION person             [aap.Person*aap.Person] [UNI]
-  RELATION aap.personFirstName [aap.Person*FirstName]    [UNI]
-  RELATION aap.personLastName  [aap.Person*LastName]     [UNI]
-  RELATION aap.personStatus    [aap.Person*PersonStatus] [UNI] DEFAULT TGT VALUE "Test"
-  RELATION aap.personEmail     [aap.Person*Email]        [UNI]
-  RELATION aap.workswith       [aap.Person*aap.Person]   [IRF,SYM]
+  -- A twin of Person. It had the name aap.Person until a declared name could hold no dot (Ampersand 6.4.0);
+  -- its relations share their names with those of Person and differ in their signature.
+  CONCEPT AapPerson "Person"
+  RELATION person             [AapPerson*Person]     [UNI]
+  RELATION person             [AapPerson*AapPerson] [UNI]
+  RELATION personFirstName [AapPerson*FirstName]    [UNI]
+  RELATION personLastName  [AapPerson*LastName]     [UNI]
+  RELATION personStatus    [AapPerson*PersonStatus] [UNI] DEFAULT TGT VALUE "Test"
+  RELATION personEmail     [AapPerson*Email]        [UNI]
+  RELATION workswith       [AapPerson*AapPerson]   [IRF,SYM]
 
   REPRESENT Date TYPE DATE
   REPRESENT ProjectName, ProjectStatus, Keyword TYPE ALPHANUMERIC
   REPRESENT FirstName, LastName, PersonStatus, Email TYPE ALPHANUMERIC
   REPRESENT Description TYPE BIGALPHANUMERIC
 
-  RULE aapr1 : I[aap.Person] |- aap.personFirstName;aap.personFirstName~
+  RULE aapr1 : I[AapPerson] |- personFirstName;personFirstName~
 --[ Invariant rules ]----------------------------------------------------------
   RULE r1 : I[Project] |- projectName;projectName~
   MEANING "Every project MUST have a name"
