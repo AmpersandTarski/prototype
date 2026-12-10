@@ -30,7 +30,7 @@ RULE approved : I[Request] |- isApproved
 MEANING "Every purchase request is approved."
 VIOLATION (TXT "Request ", SRC I, TXT " awaits approval.")
 ROLE Approver MAINTAINS approved
--- A role that only maintains a rule has no interface of its own, and sees the work of the rule.
+-- A role that only maintains a rule, and that no interface names, sees the work of the rule.
 ROLE Auditor MAINTAINS approved
 -- A senior approver is an approver, so approval work can lie with one.
 ROLE Senior ISA Approver
@@ -69,7 +69,7 @@ API ActorClaims ON Actors : I[ACTOR] BOX
   ]
 
 -- Who the session is. Anonymous may open it too, and finds it empty.
-INTERFACE Me ON Actors FOR Anonymous, Employee, Approver, Checker, Auditor, Reviewer : "_SESSION";sessionActor cRud BOX <TABLE>
+INTERFACE Me ON Actors FOR Anonymous, Employee, Approver, Checker, Reviewer : "_SESSION";sessionActor cRud BOX <TABLE>
   [ "Actor"      : I          cRud
   , "Name"       : actorName  cRud
   , "Email"      : actorEmail cRud
@@ -123,7 +123,7 @@ INTERFACE ReviewBasket ON Actors FOR Reviewer :
   , "Take"    : take cRUd
   ]
 
-INTERFACE AllWork ON Actors FOR Employee, Approver, Checker, Auditor, Reviewer : "_SESSION";V[SESSION*VIOLATION] cRud BOX <TABLE>
+INTERFACE AllWork ON Actors FOR Employee, Approver, Checker, Reviewer : "_SESSION";V[SESSION*VIOLATION] cRud BOX <TABLE>
   [ "Violation" : I        cRud
   , "Lies with" : liesWith cRud
   , "Causer"    : causer   cRud

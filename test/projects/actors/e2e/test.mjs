@@ -11,7 +11,7 @@
  * what the API gives that session: the signals in app/notifications and the rows of an interface.
  */
 import { createServer } from 'node:http';
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { assert, baseUrl, failureCount } from '../../../spec-support/browser-spec.mjs';
 
 const ISSUER = 'http://host.docker.internal:9473';
@@ -227,9 +227,18 @@ try {
 
   console.log('▶ Roles that have the work of a rule without a statement of their own');
   {
+    // Auditor is in no FOR of an interface, so the spec derives the atom of Ann as the application does.
     const ann = proxied('ann', 'Auditor', 'Ann');
-    assert((await ann.actor()) !== null, 'a role that only maintains a rule gives a session an actor');
-    assert((await ann.signals()).some((m) => m.includes('r0')), 'and sees the basket of that rule');
+    const annId = createHash('sha256').update('ann').digest('hex').slice(0, 32);
+    assert((await ann.signals()).some((m) => m.includes('r0')), 'a role that only maintains a rule, and that no interface names, sees the basket of that rule');
+    const v0 = (await work(bob, 'approved')).find((v) => v.causer === null && v.liesWith === 'approved');
+    const toAnn = await bob.patch(`resource/SESSION/1/Basket/${v0?.id}`, [{ op: 'replace', path: 'Give_32_to', value: annId }]);
+    assert(toAnn.body?.isCommitted === true, `such a user is an actor who may have the work (got ${show(toAnn.body?.notifications?.invariants ?? toAnn.text.slice(0, 200))})`);
+    assert((await ann.signals()).some((m) => m.includes('r0')) && !(await carol.signals()).some((m) => m.includes('r0')),
+      'and then sees it where an approver no longer does');
+    await proxied('ann', 'Employee', 'Ann').signals();
+    assert((await work(bob, 'approved')).find((v) => v.id === v0?.id)?.liesWith === 'approved',
+      'until the user comes back without the role, and the work is in the basket again');
 
     const sam = proxied('sam', 'Senior', 'Sam');
     const samId = await sam.actor();

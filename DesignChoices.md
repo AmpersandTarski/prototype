@@ -1529,7 +1529,9 @@ Overwegingen:
    a colleague sees the work that lies with someone else.
 3. The cost is a query per such conjunct per read of `app/notifications`. In `test/projects/actors`, with
    four process rules and about ten requests, that read takes 20 ms with and without this choice (median
-   of 40 reads). The cost grows with the population of the rule, where a cached conjunct costs a lookup.
+   of 40 reads). The cost grows with the population of the rule, where a cached conjunct costs a lookup:
+   with 4,005 open violations the read takes 70 ms, against 24 ms for the same script without actors
+   (`memorybank/actors-transaction-time/results.md`).
 4. A script that already had a rule over `"_SESSION"` gets the violations of the session that asks,
    where it used to get those of the session that filled the cache.
 5. Rejected: a cache per session. Every transaction that touches the rule would empty the entry of every
@@ -1561,7 +1563,8 @@ Overwegingen:
    a join with an empty one, without an index, until the table is analysed or opened again.
 2. Measured on a script with 500 requests in the initial population and the rules that the compiler adds
    for actors: the violation queries of all conjuncts took 1142 ms together, and 52 ms after
-   `ANALYZE TABLE`; a new request took 2.6 s, and 0.13 s with this choice. A restart of the database gave
+   `ANALYZE TABLE`; a new request took 2.6 s, and 0.13 s with this choice
+   (`memorybank/actors-transaction-time/results.md`). A restart of the database gave
    the same plans as `ANALYZE TABLE`, and a prototype that grew to 400 requests one transaction at a time
    never had the slow plans.
 3. The statistics that InnoDB keeps on disk were current within seconds of the installation

@@ -35,7 +35,14 @@ Additional labels for pre-release and build metadata are available as extensions
 * **An installation ends with `ANALYZE TABLE` on every table (OK-43).** MariaDB planned the queries after an
   installation for the empty tables it had opened, so a prototype with a large initial population was slow until
   the database was restarted. On a script with 500 requests and the rules for actors, a new request took 2.6 s
-  and now takes 0.13 s.
+  and now takes 0.11 s.
+* **What actors cost.** The rules that the compiler adds for actors are evaluated in every transaction, and their
+  cost grows with the number of open violations of process rules. On a script of purchase requests with two
+  approval steps, with 4,000 open violations, a new request takes 0.27 s with actors and 0.04 s without, an
+  approval 0.19 s against 0.05 s, and a read of the notifications 70 ms against 24 ms. Installing takes 3 to 8 ms
+  for every violation of a process rule in the initial population (19 s against 5 s for 4,000), so an initial
+  population with tens of thousands of them takes minutes. `memorybank/actors-transaction-time/` holds the
+  scripts and `results.md` the measurements.
 * `test/run-regression.sh` compiles a project with the compiler of the host when `REG_HOST_COMPILER` names one,
   so that a change of the compiler is tested against the framework before the compiler is released.
 

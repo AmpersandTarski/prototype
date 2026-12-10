@@ -300,7 +300,12 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
             return;
         }
         $this->logger->info("Refresh the statistics of " . count($tables) . " tables");
-        $this->execute("ANALYZE TABLE " . implode(', ', $tables));
+        try {
+            $this->execute("ANALYZE TABLE " . implode(', ', $tables));
+        } catch (\Throwable $e) {
+            // Fresh statistics make the first transactions faster; an installation does not depend on them
+            $this->logger->warning("The statistics of the tables were not refreshed: {$e->getMessage()}");
+        }
     }
 
     /**
