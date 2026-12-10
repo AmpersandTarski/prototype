@@ -257,12 +257,12 @@ class Session
         if (!$model->interfaceExists(ProtoContext::IFC_ACTOR_CLAIMS)) {
             return;
         }
-        $ifcObject = $model->getInterface(ProtoContext::IFC_ACTOR_CLAIMS)->getIfcObject();
-        if ($ifcObject->getSrcConcept()->name !== ProtoContext::CPT_ACTOR) {
+        $ifc = $model->getInterface(ProtoContext::IFC_ACTOR_CLAIMS);
+        if ($ifc->getSrcConcept()->name !== ProtoContext::CPT_ACTOR) {
             $this->logger->warning("Door: the API ActorClaims does not start at ACTOR; no claims imported");
             return;
         }
-        foreach ($ifcObject->getSubinterfaces() as $field) {
+        foreach ($ifc->getIfcObject()->getSubinterfaces() as $field) {
             if (!($field instanceof InterfaceExprObject)) {
                 continue;
             }
