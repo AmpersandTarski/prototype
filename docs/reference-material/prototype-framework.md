@@ -269,7 +269,7 @@ The compiler uses Haskell package [Salve](https://hackage.haskell.org/package/sa
 
 #### On-board Ampersand compiler
 The [Docker file](https://github.com/AmpersandTarski/prototype/blob/main/Dockerfile) of the prototype framework includes a compatible Ampersand compiler in the container. It copies a pre-compiled and released compiler from an image on Docker Hub, named by the build argument `COMPILER_IMAGE`:
-> `ARG COMPILER_IMAGE=ampersandtarski/ampersand:v6.3.0`
+> `ARG COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.0`
 > `COPY --from=compiler /bin/ampersand /usr/local/bin`
 
 You can make use of this compiler when building your own prototype application, by extending the prototype-framework image and calling the compiler in `RUN` statements. The compiler runs twice: once for the frontend, with `--proto-dir` set to the folder of the generated Angular code, and once for the backend, with `--proto-dir` set to the backend folder. After that, the Angular frontend is built and copied to the folder that Apache serves:
@@ -321,7 +321,7 @@ The file `backend/generics/compiler-version.txt` contains the semantic version c
 
 The `Dockerfile` contains this construction:
 ```dockerfile
-ARG COMPILER_IMAGE=ampersandtarski/ampersand:v6.3.0
+ARG COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.0
 FROM --platform=linux/amd64 ${COMPILER_IMAGE} AS compiler
 
 <...>
