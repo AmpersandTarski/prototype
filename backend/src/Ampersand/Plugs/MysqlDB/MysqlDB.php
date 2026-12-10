@@ -284,6 +284,26 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
     }
 
     /**
+     * Have the database measure its tables again (OK-43).
+     *
+     * MariaDB plans a query with the statistics a table had when it was opened. The installer opens
+     * every table empty and fills it in one transaction, so until the table is analysed or opened
+     * again, a join between two filled tables is planned as a join with an empty one: without an index.
+     */
+    public function refreshStatistics(): void
+    {
+        $tables = [];
+        foreach ($this->execute("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'") as $row) {
+            $tables[] = '`' . str_replace('`', '``', (string) reset($row)) . '`';
+        }
+        if (empty($tables)) {
+            return;
+        }
+        $this->logger->info("Refresh the statistics of " . count($tables) . " tables");
+        $this->execute("ANALYZE TABLE " . implode(', ', $tables));
+    }
+
+    /**
      * The database is dropped, created again and all tables are created
      */
     public function reinstallStorage(Model $model): void

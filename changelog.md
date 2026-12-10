@@ -32,6 +32,10 @@ Additional labels for pre-release and build metadata are available as extensions
   with one user does not reach another. A script that already had such a rule now gets the violations of the
   session that asks. On the regression project `actors` a read of the notifications takes 20 ms with and without
   this change; the cost grows with the population of such a rule, because its query runs at every read.
+* **An installation ends with `ANALYZE TABLE` on every table (OK-43).** MariaDB planned the queries after an
+  installation for the empty tables it had opened, so a prototype with a large initial population was slow until
+  the database was restarted. On a script with 500 requests and the rules for actors, a new request took 2.6 s
+  and now takes 0.13 s.
 * `test/run-regression.sh` compiles a project with the compiler of the host when `REG_HOST_COMPILER` names one,
   so that a change of the compiler is tested against the framework before the compiler is released.
 

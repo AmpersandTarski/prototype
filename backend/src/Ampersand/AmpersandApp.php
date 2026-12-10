@@ -681,6 +681,11 @@ class AmpersandApp
             throw new MetaModelException("Initial installation does not satisfy invariant rules. See log files");
         }
 
+        // The tables were opened empty and filled in one transaction: let the storage measure them again (OK-43)
+        foreach ($this->storages as $storage) {
+            $storage->refreshStatistics();
+        }
+
         // Evaluate all conjunct and save cache
         $this->logger->info("Initial evaluation of all conjuncts after application reinstallation");
         foreach ($this->model->getAllConjuncts() as $conj) {

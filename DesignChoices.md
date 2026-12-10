@@ -1547,6 +1547,44 @@ Technisch: `Conjunct::dependsOnSession`, read in `Conjunct::getViolations`, `Con
 
 ---
 
+**After the installer has stored the initial population, the database measures its tables again**
+OK-43 · geldig · 2026-12-10 · herkomst: prototype#590, the measurement of transaction time for Ampersand#1802 (10 December 2026)
+
+At the end of a reinstallation, after the transaction of the initial population and before the first
+evaluation of all conjuncts, the application runs `ANALYZE TABLE` on every base table of its database.
+
+Overwegingen:
+
+1. The purpose is that the first transactions after an installation are planned for the tables as they
+   are. MariaDB plans a query with the statistics a table had when it was opened. The installer opens
+   every table empty and fills it in one transaction, so a join between two filled tables is planned as
+   a join with an empty one, without an index, until the table is analysed or opened again.
+2. Measured on a script with 500 requests in the initial population and the rules that the compiler adds
+   for actors: the violation queries of all conjuncts took 1142 ms together, and 52 ms after
+   `ANALYZE TABLE`; a new request took 2.6 s, and 0.13 s with this choice. A restart of the database gave
+   the same plans as `ANALYZE TABLE`, and a prototype that grew to 400 requests one transaction at a time
+   never had the slow plans.
+3. The statistics that InnoDB keeps on disk were current within seconds of the installation
+   (`mysql.innodb_table_stats`), and the plans stayed as they were. So the remedy is a statement of the
+   application and not a setting of the database.
+4. The cost is one statement at the end of an installation, which samples each table.
+5. A transaction that stores a large population in a running prototype, such as an import, can leave the
+   tables in the same state. That case is not measured; prototype#591 asks for the measurement.
+6. Rejected: an index hint or another form of the queries in the compiler. The queries are planned well
+   once the statistics are right, and a hint fixes the plan also where another plan is better.
+7. Rejected: `FLUSH TABLES`. It asks the privilege RELOAD of the database user and closes the tables of
+   every other application on the server.
+
+Impact op de specificatie: none.
+
+Impact in productie: an installation ends with `ANALYZE TABLE`, which the database user of the application
+may run with the rights it has on its own tables. Views on tables of another context are left out.
+
+Technisch: `StorageInterface::refreshStatistics`, implemented by `MysqlDB` and called in
+`AmpersandApp::reinstall`.
+
+---
+
 **Every database connection writes as MariaDB 10.6 did: `innodb_snapshot_isolation` is OFF**
 OK-36 · geldig · 2026-11-28 · herkomst: AmpersandTarski/prototype#555 (the move to MariaDB 12.3), the runs of `test/session-gc` on 27 November 2026, Stef Joosten (28 November 2026: "Je moet het gewoon oplossen!")
 
