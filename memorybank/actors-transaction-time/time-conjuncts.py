@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
-"""time-conjuncts.py <backend/generics> <db container>
+"""time-conjuncts.py
 
-Times the violation query of every conjunct in conjuncts.json against the database of a running stack,
-in one database session, and prints the slowest.
-The folder lies in this repository and the container has a plain Docker name; anything else is refused."""
-import json, os, re, subprocess, sys, datetime
-REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-g, db = os.path.realpath(sys.argv[1]), sys.argv[2]
-if not g.startswith(REPO + os.sep):
-    sys.exit('the folder of generics lies in %s, and %s does not' % (REPO, g))
-if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.-]*', db):
-    sys.exit('%r is not the name of a Docker container' % db)
-cs = json.load(open(os.path.join(g, 'conjuncts.json')))
+Times the violation query of every conjunct in backend/generics/conjuncts.json of this repository against
+the database of the trial stack of measure-scale.sh, in one database session, and prints the slowest."""
+import json, os, subprocess, datetime
+REPO = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..')
+db = 'reg-zz-scale-db'
+cs = json.load(open(os.path.join(REPO, 'backend', 'generics', 'conjuncts.json')))
 dbname = subprocess.run(['docker', 'exec', db, 'mariadb', '-uroot', '-pampersand', '-N', '-e', 'SHOW DATABASES'],
                         capture_output=True, text=True).stdout.split()
 dbname = [d for d in dbname if d not in ('information_schema', 'mysql', 'performance_schema', 'sys')][0]
