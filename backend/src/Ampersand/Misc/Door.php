@@ -353,17 +353,13 @@ final class Door
 
     /**
      * The claims of a bearer token, after the checks of signature, algorithm, issuer, audience and time.
-     * A request asks for them twice, for the roles and for the visitor, so the last answer is kept.
+     * A request asks for them twice, for the roles and for the visitor, and each time every check is done:
+     * an answer that is kept would outlive the key set and the settings it was checked with.
      *
      * @throws InvalidTokenException
      */
     private static function claimsOfToken(string $token, Settings $settings, DoorKeySet $keySet, ?LoggerInterface $logger = null): object
     {
-        static $lastToken = null, $lastClaims = null;
-        if ($lastToken === $token && $lastClaims !== null) {
-            return $lastClaims;
-        }
-
         $issuer = self::normaliseUrl($settings->get(self::SETTING_TOKEN_ISSUER));
         $audience = self::normaliseUrl($settings->get(self::SETTING_TOKEN_AUDIENCE));
         if ($issuer === '' || $audience === '') {
@@ -386,8 +382,6 @@ final class Door
             throw new InvalidTokenException("The bearer token was not accepted: it has no expiry");
         }
 
-        $lastToken = $token;
-        $lastClaims = $claims;
         return $claims;
     }
 

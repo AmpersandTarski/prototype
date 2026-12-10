@@ -21,7 +21,10 @@ const AUDIENCE = 'http://actors.test';
 
 const b64url = (data) => Buffer.from(data).toString('base64url');
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'actors-key-1', alg: 'RS256', use: 'sig' };
+// A key of its own name for every run, as an identity service gives a rotated key: the application
+// keeps the keys it fetched, and fetches them again for a name it does not know.
+const KEY_ID = `actors-key-${Date.now()}`;
+const jwk = { ...publicKey.export({ format: 'jwk' }), kid: KEY_ID, alg: 'RS256', use: 'sig' };
 
 function token(claims) {
   const now = Math.floor(Date.now() / 1000);
@@ -201,6 +204,13 @@ try {
     assert(!carolSees.some((m) => m.includes(r1)) && carolSees.some((m) => m.includes('r0')),
       `Carol no longer does, and still sees the other request (got ${show(carolSees)})`);
 
+    const drawn = await carol.patch(`resource/SESSION/1/Me/${carolId}`, [{ op: 'add', path: 'Draws_32_from', value: bobId }]);
+    assert(drawn.body?.isCommitted === true, `Carol stands in for Bob (got ${show(drawn.body?.notifications?.invariants ?? drawn.text.slice(0, 200))})`);
+    assert((await carol.signals()).some((m) => m.includes(r1)), 'and sees what lies with Bob, which has not moved');
+    assert(same(requestsOf(await bob.rows('MyApprovals')), [r1]), 'it still lies with Bob');
+    await carol.patch(`resource/SESSION/1/Me/${carolId}`, [{ op: 'remove', path: `Draws_32_from/${bobId}` }]);
+    assert(!(await carol.signals()).some((m) => m.includes(r1)), 'until she no longer stands in');
+
     const given = await bob.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: carolId }]);
     assert(given.body?.isCommitted === true, `Bob gives it to Carol (got ${show(given.body?.notifications?.invariants ?? given.text.slice(0, 200))})`);
     assert(same(requestsOf(await carol.rows('MyApprovals')), [r1]), 'it lies with Carol');
@@ -213,6 +223,22 @@ try {
     const back = await carol.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: 'approved' }]);
     assert(back.body?.isCommitted === true, 'Carol puts it back in the basket');
     assert(same(requestsOf(await bob.rows('Basket')), ['r0', r1].sort()), 'where Bob sees it again');
+  }
+
+  console.log('▶ Roles that have the work of a rule without a statement of their own');
+  {
+    const ann = proxied('ann', 'Auditor', 'Ann');
+    assert((await ann.actor()) !== null, 'a role that only maintains a rule gives a session an actor');
+    assert((await ann.signals()).some((m) => m.includes('r0')), 'and sees the basket of that rule');
+
+    const sam = proxied('sam', 'Senior', 'Sam');
+    const samId = await sam.actor();
+    assert((await sam.signals()).some((m) => m.includes(r1)), 'a role that is ISA a role that maintains the rule sees its basket');
+    const taken = await sam.patch(`resource/SESSION/1/Basket/${v1}`, [{ op: 'replace', path: 'Take', value: true }]);
+    assert(taken.body?.isCommitted === true, `and may have its work (got ${show(taken.body?.notifications?.invariants ?? taken.text.slice(0, 200))})`);
+    const w = (await work(sam, 'approved')).filter((v) => v.id === v1);
+    assert(w[0]?.liesWith === samId, `which then lies with that user (got ${show(w)})`);
+    await sam.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: 'approved' }]);
   }
 
   console.log('▶ Resolving work');
@@ -261,27 +287,64 @@ try {
     assert(own.body?.isCommitted === false, 'an invariant on the recorded actors holds: Dave cannot approve his own request');
   }
 
+  console.log('▶ Work that may not lie with the one who asked for it');
+  {
+    const ivan = proxied('ivan', 'Employee,Reviewer', 'Ivan');
+    const judy = proxied('judy', 'Reviewer', 'Judy');
+    const [ivanId, judyId] = [await ivan.actor(), await judy.actor()];
+    const made = await ivan.post('resource/SESSION/1/NewRequest');
+    const r6 = made.body?.content?._id_;
+    const filled = await ivan.patch(`resource/SESSION/1/NewRequest/${r6}`, [{ op: 'replace', path: 'Amount', value: 7 }]);
+    assert(made.status < 300 && filled.body?.isCommitted === true,
+      `a reviewer can make a request (got ${show(made.body?.notifications?.invariants ?? made.text.slice(0, 200))})`);
+    const mine = async () => (await work(ivan, 'reviewed')).filter((v) => v.causer === ivanId);
+    const w = await mine();
+    assert(w.length === 1 && w[0].liesWith === 'reviewed',
+      `its review lies in the basket of the rule, where the term after TO sends it, and not with its causer (got ${show(w)})`);
+    await ivan.activate('Reviewer');
+    const own = await ivan.patch(`resource/SESSION/1/ReviewBasket/${w[0].id}`, [{ op: 'replace', path: 'Take', value: true }]);
+    assert(own.body?.isCommitted === false, 'Ivan cannot take the review of his own request');
+    assert((await mine())[0]?.liesWith === 'reviewed', 'so it stays in the basket');
+    const taken = await judy.patch(`resource/SESSION/1/ReviewBasket/${w[0].id}`, [{ op: 'replace', path: 'Take', value: true }]);
+    assert(taken.body?.isCommitted === true && (await mine())[0]?.liesWith === judyId,
+      `and Judy can (got ${show(taken.body?.notifications?.invariants ?? taken.text.slice(0, 200))})`);
+  }
+
   console.log('▶ Work with a place of its own');
   {
     const frank = proxied('frank', 'Checker', 'Frank');
-    const frankId = await frank.actor();
-    const north = (await frank.post('resource/SESSION/1/Regions')).body?.content?._id_;
-    const south = (await frank.post('resource/SESSION/1/Regions')).body?.content?._id_;
+    const heidi = proxied('heidi', 'Checker', 'Heidi');
+    const [frankId, heidiId] = [await frank.actor(), await heidi.actor()];
+    const region = async () => (await frank.post('resource/SESSION/1/Regions')).body?.content?._id_;
+    const [north, south, west] = [await region(), await region(), await region()];
     const set = await frank.patch(`resource/SESSION/1/Regions/${north}`, [{ op: 'replace', path: 'Checker', value: frankId }]);
-    assert(set.body?.isCommitted === true, `Frank checks the requests of one region (got ${show(set.body?.notifications?.invariants ?? set.text.slice(0, 200))})`);
+    assert(set.body?.isCommitted === true, `Frank checks the requests of the North (got ${show(set.body?.notifications?.invariants ?? set.text.slice(0, 200))})`);
+    const basket = await frank.patch(`resource/SESSION/1/Regions/${south}`, [{ op: 'replace', path: 'Basket', value: 'Checkers South' }]);
+    assert(basket.body?.isCommitted === true, `the South has a basket that the script declares (got ${show(basket.body?.notifications?.invariants ?? basket.text.slice(0, 200))})`);
 
-    const r3 = (await alice.post('resource/SESSION/1/NewRequest')).body?.content?._id_;
-    await alice.patch(`resource/SESSION/1/NewRequest/${r3}`, [
-      { op: 'replace', path: 'Amount', value: 1 }, { op: 'replace', path: 'Region', value: north }]);
-    const r4 = (await alice.post('resource/SESSION/1/NewRequest')).body?.content?._id_;
-    await alice.patch(`resource/SESSION/1/NewRequest/${r4}`, [
-      { op: 'replace', path: 'Amount', value: 1 }, { op: 'replace', path: 'Region', value: south }]);
+    const requestIn = async (reg) => {
+      const id = (await alice.post('resource/SESSION/1/NewRequest')).body?.content?._id_;
+      await alice.patch(`resource/SESSION/1/NewRequest/${id}`, [
+        { op: 'replace', path: 'Amount', value: 1 }, { op: 'replace', path: 'Region', value: reg }]);
+      return id;
+    };
+    const [r3, r4, r5] = [await requestIn(north), await requestIn(south), await requestIn(west)];
 
     const w = await work(alice, 'checked');
-    assert(w.length === 2 && same(w.map((v) => v.liesWith).sort(), [frankId, 'checked'].sort()),
-      `a request of his region lies with Frank, and one of a region without a checker in the basket (got ${show(w)})`);
-    const sees = await frank.signals();
-    assert(sees.some((m) => m.includes(r3)) && sees.some((m) => m.includes(r4)), 'Frank sees both, as a checker');
+    assert(w.length === 3 && same(w.map((v) => v.liesWith).sort(), [frankId, 'Checkers South', 'checked'].sort()),
+      `a request lies with the checker of its region, else in the basket of its region, else in the basket of the rule (got ${show(w)})`);
+    const sees = async (user) => {
+      const messages = await user.signals();
+      return [r3, r4, r5].map((r) => messages.some((m) => m.includes(r)));
+    };
+    assert(same(await sees(frank), [true, false, true]),
+      `Frank sees his own work and the basket of the rule, not the basket of the South (got ${show(await sees(frank))})`);
+    assert(same(await sees(heidi), [false, false, true]),
+      `Heidi, a checker too, sees only the basket of the rule (got ${show(await sees(heidi))})`);
+    const member = await heidi.patch(`resource/SESSION/1/Me/${heidiId}`, [{ op: 'add', path: 'Draws_32_from', value: 'Checkers South' }]);
+    assert(member.body?.isCommitted === true, 'Heidi draws from the basket of the South');
+    assert(same(await sees(heidi), [false, true, true]),
+      `and sees what lies in it, and still not the work of Frank (got ${show(await sees(heidi))})`);
   }
 
   console.log('▶ A visitor with a bearer token');
@@ -291,6 +354,17 @@ try {
     assert(me.length === 1 && me[0]?.Name === 'Grace',
       `has an actor whose name is a claim of the token (got ${show(me.map((m) => m.Name))})`);
     assert((await grace.signals()).some((m) => m.includes('r0')), 'and sees the basket of her role');
+
+    // A token is the word of the identity service, so headers that say something else do not count.
+    const disguised = browser({
+      Authorization: `Bearer ${token({ sub: 'grace-0042', scp: ['Approver'], preferred_username: 'Grace' })}`,
+      'X-Auth-Request-User': 'bob',
+      'X-Auth-Request-Preferred-Username': 'Bob',
+      'X-Auth-Request-Email': 'bob@example.org',
+    });
+    const who = await disguised.rows('Me');
+    assert(who[0]?._id_ === me[0]?._id_ && who[0]?._id_ !== bobId && who[0]?.Name === 'Grace' && who[0]?.Email == null,
+      `a token wins over the headers of a proxy: the actor and the claims are those of the token (got ${show([who[0]?._id_ === me[0]?._id_, who[0]?.Name, who[0]?.Email])})`);
   }
 } finally {
   identityService.close();

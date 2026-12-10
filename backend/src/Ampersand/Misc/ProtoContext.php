@@ -48,8 +48,8 @@ abstract class ProtoContext
     // Relations of actors, which the compiler adds to a script that uses the concept ACTOR (OK-41, Ampersand#1802)
     const
         REL_SESSION_ACTOR           = 'sessionActor[SESSION*ACTOR]',
-        REL_ACTOR_IS_USER           = 'PrototypeContext.isUser[ACTOR*ACTOR]',
-        REL_ACTOR_ROLES             = 'PrototypeContext.actorRoles[ACTOR*PrototypeContext.Role]';
+        REL_ACTOR_IS_USER           = 'isUser[ACTOR*ACTOR]',
+        REL_ACTOR_ROLES             = 'actorRoles[ACTOR*PrototypeContext.Role]';
 
     // The API through which the claims of a visitor are imported, if the script has one
     const
