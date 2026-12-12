@@ -54,6 +54,14 @@ column matches, the result is the `OBJECT` atom on the other side of the relatio
 `Product`, the `Eis`, …), not the scalar value itself. Relations with two `OBJECT` sides or two
 scalar sides have no single entity to navigate to and are skipped.
 
+The result gets the most specific concept that holds the atom (prototype#597).
+A relation is often declared on a generalisation, such as `naam[Artefact*Naam]`, while its atoms
+live in specialisations, such as `Bewering` and `Redenering`.
+A match in `naam` for an atom of `Bewering` is therefore a result of concept `Bewering`, with the
+interfaces on `Bewering`, and not of `Artefact`.
+An atom held by two specialisations that are not comparable gets the first of them as its concept
+and the interfaces of both.
+
 ### Results carry their interfaces
 
 Each result atom is enriched with the interfaces in which it can be opened, via
@@ -86,8 +94,10 @@ user to refine the term. See the constants at the top of `SearchController`.
 | Home-screen wiring | `SearchComponent` imported in `frontend/src/app/layout/app.layout.module.ts`, used in `home.component.html` |
 
 The endpoint requires a normal session; the interfaces offered per result respect the session's
-active roles. A column whose concept the session cannot open in any interface is not searched, so
-the session receives no values it may not read (guarded by `test/projects/search-guard`).
+active roles. A column whose concept the session cannot open in any interface, neither on the
+concept itself nor on one of its specialisations, is not searched. In a column that is searched, an
+atom that no interface of the session opens is left out. So the session receives no values it may
+not read (guarded by `test/projects/search-guard` and `test/projects/search-most-specific`).
 
 ## Extending the search
 
