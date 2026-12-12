@@ -10,6 +10,16 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.2 (12 December 2026)
+
+* **A search result gets the most specific concept of its atom (prototype#597).** A relation is often declared on a
+  generalisation, such as `naam[Artefact*Naam]`, while its atoms live in specialisations, such as `Bewering`. Until
+  now a match in `naam` for an atom of `Bewering` was shown under `Artefact`, with only the interface on `Artefact`.
+  It is now shown under `Bewering`, with the interfaces on `Bewering`; a concept without an interface of its own
+  still offers those of its nearest generalisation (prototype#578). A relation on a concept that no interface opens
+  is now searched when one of its specialisations has an interface, and an atom that no interface of the session
+  opens is left out per result. Guarded by `test/projects/search-most-specific`.
+
 ## v3.3.1 (12 December 2026)
 
 * **The image is built with compiler v6.7.1** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.1`, prototype#595).

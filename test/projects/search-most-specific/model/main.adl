@@ -4,23 +4,45 @@ PURPOSE CONTEXT SearchMostSpecific
 The classification is three levels deep: C ISA B ISA A.
 A has one interface, B has two, and C has none of its own.
 Every note relation is non-univalent on purpose, so the compiler stores it in its own
-binary table, and it is declared on the concept whose result it should produce.+}
+binary table.
+A result gets the most specific concept that holds its atom, also when the relation
+is declared on a generalisation (prototype#597): aNote is declared on A and holds atoms
+of B, C and D. The root G has no interface; its specialisation H has one.+}
 
 CLASSIFY B ISA A
 CLASSIFY C ISA B
+CLASSIFY D ISA A
+CLASSIFY H ISA G
 
 REPRESENT Note TYPE ALPHANUMERIC
 -- Without an interface of its own, C would get the default type ALPHANUMERIC,
 -- and the search module skips a relation whose two sides are scalar.
 REPRESENT C TYPE OBJECT
+REPRESENT G, H TYPE OBJECT
 
 RELATION aNote[A*Note] -- non-UNI: a result of concept A
 RELATION bNote[B*Note] -- non-UNI: a result of concept B
 RELATION cNote[C*Note] -- non-UNI: a result of concept C
+RELATION gNote[G*Note] -- non-UNI: declared on G, which no interface opens
 
 POPULATION aNote CONTAINS [ ("a1", "Alphaword in a general atom") ]
 POPULATION bNote CONTAINS [ ("b1", "Betaword in a specific atom") ]
 POPULATION cNote CONTAINS [ ("c1", "Gammaword in an atom without an interface of its own") ]
+
+-- prototype#597: one relation on A, with atoms in three specialisations
+POPULATION B CONTAINS [ "b2" ]
+POPULATION C CONTAINS [ "c2" ]
+POPULATION D CONTAINS [ "d1" ]
+POPULATION aNote CONTAINS [ ("b2", "Deltaword in a B, found through A")
+                          , ("d1", "Deltaword in a D, found through A")
+                          , ("c2", "Epsilonword in a C, found through A")
+                          ]
+
+-- prototype#597: a relation on G, which no interface opens; only the atom in H may be found
+POPULATION H CONTAINS [ "h1" ]
+POPULATION gNote CONTAINS [ ("h1", "Zetaword in an H, found through G")
+                          , ("g1", "Zetaword in a G that no interface opens")
+                          ]
 
 ENDCONTEXT
 
@@ -40,3 +62,14 @@ INTERFACE BsCompact : I[B] cRud BOX<TABLE>
    [ "note" : bNote cRud
    ]
 INTERFACE BsCompact ON SearchMostSpecific FOR Reader
+
+--[Interfaces on specialisations of a concept whose relation is searched (prototype#597)]--
+INTERFACE Ds : I[D] cRud BOX<TABLE>
+   [ "note" : aNote cRud
+   ]
+INTERFACE Ds ON SearchMostSpecific FOR Reader
+
+INTERFACE Hs : I[H] cRud BOX<TABLE>
+   [ "note" : gNote cRud
+   ]
+INTERFACE Hs ON SearchMostSpecific FOR Reader

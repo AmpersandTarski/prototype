@@ -90,8 +90,10 @@ class SearchController extends AbstractController
             // Only search data that this session may read: an atom qualifies as a search result
             // when the session has at least one interface to open it in (requirement 4). Without
             // this check the stored values themselves (see 'matches' below) are returned to any
-            // session, regardless of its roles. Skipping here also avoids querying the column.
-            if (empty($this->interfacesToReadConcept($column['entityConcept'], $ifcCache))) {
+            // session, regardless of its roles. A column is skipped, and not queried, when no
+            // interface opens its entity concept or any specialisation of it; whether a single
+            // atom may be shown is decided per row, from the concepts that hold it (prototype#597).
+            if (!$this->readableInClassification($column['entityConcept'], $ifcCache)) {
                 continue;
             }
 
@@ -106,16 +108,22 @@ class SearchController extends AbstractController
             }
 
             foreach ((array) $rows as $row) {
-                $atomId = $row['atomId'];
-                $entityConcept = $column['entityConcept'];
-                $key = $entityConcept->getId() . ':' . $atomId;
+                $atomId = (string) $row['atomId'];
+                // The relation is declared on $column['entityConcept'], but the atom may live in
+                // specialisations of it; the result belongs to the most specific of those.
+                $holders = $this->mostSpecificHolders($atomId, $column['entityConcept']);
+                $ifcs = $this->interfacesToReadAny($holders, $ifcCache);
+                if (empty($ifcs)) {
+                    continue; // no interface of this session opens this atom
+                }
+                $key = $holders[0]->getId() . ':' . $atomId;
 
                 if (!isset($results[$key])) {
                     if (count($results) >= self::MAX_RESULTS) {
                         $truncated = true;
                         break 2; // stop searching entirely once the result cap is reached
                     }
-                    $results[$key] = $this->newResult($atomId, $entityConcept, $ifcCache);
+                    $results[$key] = $this->newResult($atomId, $holders[0], $ifcs);
                 }
 
                 $this->addMatch($results[$key], $relation->name, (string) $row['matchedValue']);
@@ -225,20 +233,89 @@ class SearchController extends AbstractController
 
     /**
      * Build a fresh result entry for an entity atom, including its display label and the
-     * interfaces in which it can be opened (requirement 4). Per-concept data is cached.
+     * interfaces in which it can be opened (requirement 4).
+     *
+     * @param array<array{id: string, label: string}> $ifcs
      */
-    private function newResult(string $atomId, Concept $entityConcept, array &$ifcCache): array
+    private function newResult(string $atomId, Concept $concept, array $ifcs): array
     {
-        $atom = new Atom($atomId, $entityConcept);
+        $atom = new Atom($atomId, $concept);
 
         return [
             '_id_' => $atomId,
             '_label_' => $atom->getLabel(),
-            '_ifcs_' => $this->interfacesToReadConcept($entityConcept, $ifcCache),
-            'concept' => $entityConcept->getLabel(),
-            'conceptId' => $entityConcept->getId(),
+            '_ifcs_' => $ifcs,
+            'concept' => $concept->getLabel(),
+            'conceptId' => $concept->getId(),
             'matches' => [],
         ];
+    }
+
+    /**
+     * The most specific concepts that hold the atom, among $entityConcept and its
+     * specialisations (prototype#597). The list is never empty: an atom that no specialisation
+     * holds gives [$entityConcept]. Concepts that are not comparable, such as two
+     * specialisations that share the atom, all stay; the first is the one with the most
+     * generalisations, as Concept::specializationsHolding orders them.
+     *
+     * @return Concept[]
+     */
+    private function mostSpecificHolders(string $atomId, Concept $entityConcept): array
+    {
+        $holders = $entityConcept->specializationsHolding(new Atom($atomId, $entityConcept));
+        $mostSpecific = array_values(array_filter(
+            $holders,
+            function (Concept $cpt) use ($holders) {
+                foreach ($holders as $other) {
+                    if ($cpt->hasSpecialization($other)) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+        ));
+
+        return empty($mostSpecific) ? [$entityConcept] : $mostSpecific;
+    }
+
+    /**
+     * Whether this session can open atoms of the concept or of any of its specialisations.
+     * It decides whether a column is worth querying at all.
+     */
+    private function readableInClassification(Concept $entityConcept, array &$ifcCache): bool
+    {
+        foreach ([$entityConcept, ...$entityConcept->getSpecializations()] as $cpt) {
+            if (!empty($this->interfacesToReadConcept($cpt, $ifcCache))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The interfaces in which this session can open an atom held by all of the given concepts:
+     * those of each concept together, reduced to the ones on the most specific concepts and
+     * without doubles.
+     *
+     * @param Concept[] $concepts
+     * @return array<array{id: string, label: string}>
+     */
+    private function interfacesToReadAny(array $concepts, array &$ifcCache): array
+    {
+        if (count($concepts) === 1) {
+            return $this->interfacesToReadConcept($concepts[0], $ifcCache);
+        }
+
+        $ifcs = [];
+        foreach ($concepts as $cpt) {
+            foreach ($this->app->getInterfacesToReadConcept($cpt) as $ifc) {
+                $ifcs[$ifc->getId()] = $ifc;
+            }
+        }
+        return array_values(array_map(
+            fn (Ifc $ifc) => ['id' => $ifc->getId(), 'label' => $ifc->getLabel()],
+            $this->mostSpecific(array_values($ifcs))
+        ));
     }
 
     /**
