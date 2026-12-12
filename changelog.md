@@ -10,6 +10,16 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.1 (12 December 2026)
+
+* **The image is built with compiler v6.7.1** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.1`, prototype#595).
+  A script with actors, which writes `TO` after `MAINTAINS` or declares a relation with `RECORDS`, may now name a
+  relation of `PrototypeContext` in a rule, such as `PrototypeContext.isAPI`; with compiler v6.7.0 the compiler
+  stopped on such a script with `Undeclared relation ifcConcept` (Ampersand#1807). The same holds for a context
+  that assigns an invariant of an included context to a role, when that invariant names a relation of
+  `PrototypeContext`. For every other script the compiler generates the same application as v6.7.0, and the
+  framework itself is the same as in v3.3.0.
+
 ## v3.3.0 (10 December 2026)
 
 * **The image is built with compiler v6.7.0** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.0`), which brings
