@@ -10,6 +10,20 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.3 (13 December 2026)
+
+* **Concurrent requests that each start a session no longer deadlock (prototype#600, prototype#589).** A script with a bearer token
+  sends no cookie, so each of its requests starts a session. Since v3.1.0 the ExecEngine fills the relation of an
+  `ENFORCE` statement through a temporary table made with `CREATE TABLE … AS SELECT` (Ampersand#1762). Under
+  REPEATABLE READ that statement puts a shared lock on every row it reads, and the built-in `ENFORCE` that allows
+  `Anonymous` to every session reads every row of `SESSION`, while each request holds a lock on the row of its own
+  new session. On the LightBrain map 23 of 106 requests in five minutes failed with MySQL error 1213 or 1205. The
+  ExecEngine now reads those pairs with a plain `SELECT`, which takes no locks, and writes them in the temporary
+  table itself. With the door on, a session that gets its actor also no longer rewrites the actor and its `isUser`
+  pair when they are stored already, so the requests of one client no longer wait for each other on the row of
+  their actor. Guarded by `test/projects/actors`: 48 concurrent requests of one client without a cookie, of which
+  26 to 33 failed with error 1213 on v3.3.2.
+
 ## v3.3.2 (12 December 2026)
 
 * **A search result gets the most specific concept of its atom (prototype#597).** A relation is often declared on a
