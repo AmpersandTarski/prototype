@@ -218,9 +218,16 @@ class Session
                 $link->delete();
             }
         }
+        // A script with a token sends no cookie, so each of its requests starts a session and comes
+        // here. Writing a pair that is already stored would lock the row of the actor until the
+        // transaction ends, and concurrent requests of one client would deadlock on it (prototype#600).
+        // So only what differs is written; replaceBySystem compares the claims in the same way.
         if ($loggedIn && !$alreadyLinked) {
-            $actorAtom->add();
-            $actorAtom->link($actorAtom, $isUser)->add();
+            $actorAtom->add(); // writes nothing for an actor that exists
+            $isUserLink = $actorAtom->link($actorAtom, $isUser);
+            if (!$isUserLink->exists()) {
+                $isUserLink->add();
+            }
             $this->sessionAtom->link($actorAtom, $sessionActor)->add();
             $this->importClaims($actorAtom, $visitor['claims']);
         }

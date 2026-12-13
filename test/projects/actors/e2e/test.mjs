@@ -375,6 +375,32 @@ try {
     assert(who[0]?._id_ === me[0]?._id_ && who[0]?._id_ !== bobId && who[0]?.Name === 'Grace' && who[0]?.Email == null,
       `a token wins over the headers of a proxy: the actor and the claims are those of the token (got ${show([who[0]?._id_ === me[0]?._id_, who[0]?.Name, who[0]?.Email])})`);
   }
+
+  console.log('▶ Concurrent requests of one script with a token and no cookie (prototype#600)');
+  {
+    // A script sends no cookie, so every request starts a session of its own, and all requests of
+    // one client have the same actor. Until v3.3.3 the ENFORCE that allows Anonymous to every
+    // session read all rows of SESSION with shared locks, while each request held a lock on its own
+    // new session, so concurrent requests deadlocked (MySQL error 1213).
+    const auth = { Authorization: `Bearer ${token({ sub: 'grace-0042', scp: ['Approver'], preferred_username: 'Grace' })}` };
+    const statuses = [];
+    for (let round = 0; round < 4; round++) {
+      const batch = await Promise.all(Array.from({ length: 12 }, async () => {
+        const resp = await fetch(`${baseUrl}/api/v1/resource/SESSION/1/Me`, { headers: auth });
+        const text = await resp.text();
+        if (resp.status === 200) return 200;
+        // The kind of failure: the status, the error and the start of the statement that failed
+        const m = text.replace(/\s+/g, ' ').match(/MYSQL err(\d+).*?in query: (.{0,60})/);
+        return m ? `${resp.status} err${m[1]} ${m[2]}` : `${resp.status} ${text.replace(/\s+/g, ' ').slice(0, 120)}`;
+      }));
+      statuses.push(...batch);
+    }
+    const failed = statuses.filter((s) => s !== 200);
+    const kinds = {};
+    for (const f of failed) kinds[f] = (kinds[f] ?? 0) + 1;
+    assert(failed.length === 0,
+      `48 concurrent requests without a cookie all succeed (got ${failed.length} failures: ${show(kinds)})`);
+  }
 } finally {
   identityService.close();
 }

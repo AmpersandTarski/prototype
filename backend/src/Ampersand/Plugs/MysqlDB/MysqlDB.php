@@ -1244,6 +1244,13 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
      * The set-based statements below read the pairs from this table, so that the query runs
      * once and no statement reads the table it writes.
      *
+     * The query runs as a plain SELECT, which InnoDB answers from the snapshot of the transaction
+     * without locks, and PHP writes its pairs in the table. Under REPEATABLE READ a
+     * `CREATE TABLE … AS SELECT` would put a shared lock on every row it reads. The built-in
+     * ENFORCE that allows Anonymous reads every row of SESSION, while each request that starts a
+     * session holds a lock on its own row, so concurrent requests without a cookie deadlocked
+     * (prototype#600).
+     *
      * @param string[] $pairsQueries queries whose union is the set of pairs
      * @return string the name of the temporary table
      */
@@ -1256,7 +1263,16 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
             array_keys(array_values($pairsQueries))
         );
         // UNION leaves out the duplicates, also those between the queries
-        $this->execute("CREATE TEMPORARY TABLE \"{$name}\" AS " . implode(" UNION ", $selects));
+        $union = implode(" UNION ", $selects);
+        // LIMIT 0 gives the table the column types of the query, and reads no row
+        $this->execute("CREATE TEMPORARY TABLE \"{$name}\" AS SELECT * FROM ({$union}) AS \"pairs\" LIMIT 0");
+        foreach (array_chunk((array) $this->execute($union), 500) as $chunk) {
+            $values = array_map(
+                fn (array $row) => "('{$this->escape((string) $row['src'])}', '{$this->escape((string) $row['tgt'])}')",
+                $chunk
+            );
+            $this->execute("INSERT INTO \"{$name}\" (\"src\", \"tgt\") VALUES " . implode(", ", $values));
+        }
         return $name;
     }
 
