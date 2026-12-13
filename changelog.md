@@ -12,7 +12,7 @@ Additional labels for pre-release and build metadata are available as extensions
 
 ## v3.3.3 (13 December 2026)
 
-* **Concurrent requests that each start a session no longer deadlock (prototype#600).** A script with a bearer token
+* **Concurrent requests that each start a session no longer deadlock (prototype#600, prototype#589).** A script with a bearer token
   sends no cookie, so each of its requests starts a session. Since v3.1.0 the ExecEngine fills the relation of an
   `ENFORCE` statement through a temporary table made with `CREATE TABLE … AS SELECT` (Ampersand#1762). Under
   REPEATABLE READ that statement puts a shared lock on every row it reads, and the built-in `ENFORCE` that allows
