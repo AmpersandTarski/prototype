@@ -7,7 +7,7 @@
  * Usage: php make-fixture.php <out.xlsx>
  */
 
-require '/var/www/backend/lib/autoload.php';
+require_once '/var/www/backend/lib/autoload.php';
 
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
