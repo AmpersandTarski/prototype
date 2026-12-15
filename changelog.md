@@ -10,6 +10,21 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.4 (15 December 2026)
+
+* **A DATETIME keeps its time of day (prototype#602).** Excel keeps a date and time as a number of days, with the
+  time as the fraction. The spreadsheet import cast that number to an integer, so a cell with 21-12-2026 10:45
+  became the atom `2026-12-21T00:00:00Z`. The import now keeps the fraction, rounded to whole seconds, as the
+  compiler's own reader does from v6.7.2. The input field of a DATETIME offered only a day and read the atom's
+  text without its time: it now shows and accepts hours, minutes and seconds in the browser's time zone, keeps the
+  time when another day is picked, and stores the moment as an instant in UTC. A field for a new value of a
+  non-UNI relation adds the value when its panel closes, after the day and the time are chosen, and a list of
+  DATETIME values shows each time in the browser's zone. Guarded by `test/projects/datetime-time` and
+  `test/unit/ExcelImporterMultiValueTest.php`.
+* **The image is built with compiler v6.7.2** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.2`). The compiler
+  told two DATETIME atoms on one day apart by their date only, and wrote the initial population of a DATETIME as
+  midnight (Ampersand#1809).
+
 ## v3.3.3 (13 December 2026)
 
 * **Concurrent requests that each start a session no longer deadlock (prototype#600, prototype#589).** A script with a bearer token

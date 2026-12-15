@@ -385,10 +385,21 @@ class ExcelImporter
         // Overwrite $cellvalue in case of datetime
         // the @ is a php indicator for a unix timestamp (http://php.net/manual/en/datetime.formats.compound.php), later used for typeConversion
         if (Date::isDateTime($cell) && $cellvalue !== '') {
-            $cellvalue = '@'.(string)Date::excelToTimestamp((int)$cellvalue);
+            $cellvalue = $this->excelDateTimeAsAtomId($cellvalue);
         }
 
         return $cellvalue;
+    }
+
+    /**
+     * Excel keeps a date and time as a number of days, with the time of day as the fraction.
+     * The fraction stays (prototype#602): a cast to int would turn 21-12-2026 10:45 into midnight.
+     * PhpSpreadsheet rounds to whole seconds, because the fraction of a time such as 10:45 lies just
+     * below it in floating point. The @ marks a unix timestamp for the type conversion in Atom.
+     */
+    protected function excelDateTimeAsAtomId(string $cellvalue): string
+    {
+        return '@' . (string) Date::excelToTimestamp((float) $cellvalue);
     }
 
     /**
@@ -460,7 +471,7 @@ class ExcelImporter
         // Datetime cells are numeric and never multi-valued; convert and return as a single value.
         // The @ is a php indicator for a unix timestamp, later used for typeConversion.
         if (Date::isDateTime($cell) && $cellvalue !== '') {
-            return ['@' . (string) Date::excelToTimestamp((int) $cellvalue)];
+            return [$this->excelDateTimeAsAtomId($cellvalue)];
         }
 
         if (is_null($delimiter)) {

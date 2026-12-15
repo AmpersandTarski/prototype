@@ -18,11 +18,15 @@ export const container = process.env.PROTOTYPE_CONTAINER ?? 'prototype';
 
 let failures = 0;
 
+/* A text from outside the spec, such as an answer of the API, on one line of the log, without control characters. */
+export const oneLine = (s) => String(s).replaceAll(/[\u0000-\u001f\u007f]/g, ' ');
+
+// A message may quote an answer of the API, so it goes to the log on one line.
 export function assert(cond, msg) {
   if (cond) {
-    console.log(`  ✅ ${msg}`);
+    console.log(`  ✅ ${oneLine(msg)}`);
   } else {
-    console.error(`  ❌ ${msg}`);
+    console.error(`  ❌ ${oneLine(msg)}`);
     failures++;
   }
 }
@@ -59,4 +63,22 @@ export function buildFrontend(project) {
   run('npm install --no-audit --no-fund', { cwd: resolve(repoRoot, 'frontend') });
   run('npm run build:dev', { cwd: resolve(repoRoot, 'frontend') });
   run('cp -r frontend/dist/prototype-frontend/. html/');
+}
+
+/* A call on the resource API of the prototype; the body goes as JSON, and the answer comes back as
+ * its status, its JSON (null when it is not JSON) and its text. */
+export async function callResource(method, path, body) {
+  const resp = await fetch(`${baseUrl}/api/v1/resource/${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await resp.text();
+  let json = null;
+  try {
+    json = JSON.parse(text);
+  } catch {
+    json = null;
+  }
+  return { status: resp.status, json, text };
 }
