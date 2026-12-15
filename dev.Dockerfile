@@ -1,7 +1,8 @@
 # To run generated prototypes we require a apache webserver with php
 ARG COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.1
 FROM --platform=linux/amd64 ${COMPILER_IMAGE} AS compiler
-FROM --platform=linux/amd64 php:8.3-apache-bookworm AS framework
+# The same PHP patch release as in Dockerfile, so that tests run on the PHP of the release (OK-28).
+FROM --platform=linux/amd64 php:8.3.36-apache-bookworm AS framework
 
 # A UTF-8 locale, so that the compiler can write a message with a non-ASCII character (Ampersand#1747).
 ENV LANG=C.UTF-8
