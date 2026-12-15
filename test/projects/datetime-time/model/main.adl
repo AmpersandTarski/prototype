@@ -1,0 +1,21 @@
+CONTEXT DatetimeTime IN ENGLISH
+-- A DATETIME keeps its time of day: in the spreadsheet import and in the input field (prototype#602).
+-- The moments are set by the spec over the API, because the initial population goes through the compiler.
+
+REPRESENT Name TYPE ALPHANUMERIC
+REPRESENT Moment TYPE DATETIME
+RELATION name[Meeting*Name] [UNI]
+RELATION startsAt[Meeting*Moment] [UNI]
+RELATION reminder[Meeting*Moment]
+
+POPULATION Meeting CONTAINS [ "standup" ]
+POPULATION name[Meeting*Name] CONTAINS [ ("standup", "Stand-up") ]
+
+ENDCONTEXT
+
+INTERFACE Meeting : I[Meeting] cRud BOX <FORM>
+    [ "Name" : name cRud
+    , "Starts" : startsAt cRUd
+    , "Reminders" : reminder cRUd
+    ]
+INTERFACE Meeting ON DatetimeTime

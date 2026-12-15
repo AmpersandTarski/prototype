@@ -15,14 +15,17 @@
 </div>
 
 <ng-template #cRUdUni>
+    <!-- The value is stored when the panel closes or the field is left, so a time set after the day counts. -->
     <p-calendar
         [showClear]="!isTot"
         [dateFormat]="format"
-        dataType="string"
-        [(ngModel)]="resource[propertyName]"
-        (onSelect)="dirty = true; updateValue()"
-        (onClear)="dirty = true; updateValue()"
-        (onInput)="dirty = true"
+        [showTime]="true"
+        [showSeconds]="true"
+        hourFormat="24"
+        [hideOnDateTimeSelect]="false"
+        [(ngModel)]="dateValue"
+        (onClose)="updateValue()"
+        (onClear)="updateValue()"
         (onBlur)="updateValue()"
     ></p-calendar>
 </ng-template>
@@ -38,17 +41,21 @@
         ></div>
 
         <span style="padding-left: 9px">
-            {{ date }}
+            {{ date | date: 'yyyy-MM-dd HH:mm:ss' }}
         </span>
     </div>
 
     <div class="p-inputgroup">
+        <!-- A new value is added when the panel closes, after its day and time are chosen. -->
         <p-calendar
-            dataType="string"
             [readonlyInput]="true"
             [dateFormat]="format"
-            [(ngModel)]="newValue"
-            (onSelect)="addValue()"
+            [showTime]="true"
+            [showSeconds]="true"
+            hourFormat="24"
+            [hideOnDateTimeSelect]="false"
+            [(ngModel)]="newDate"
+            (onClose)="addDate()"
             [required]="isNewItemInputRequired()"
             [disabled]="isNewItemInputDisabled()"
         ></p-calendar>
@@ -56,7 +63,7 @@
 </ng-template>
 
 <ng-template #cRud>
-    <div *ngFor="let date of data" class="wordwrap">{{ date }}</div>
+    <div *ngFor="let date of data" class="wordwrap">{{ date | date: 'yyyy-MM-dd HH:mm:ss' }}</div>
 </ng-template>
 
 <ng-template #crud>

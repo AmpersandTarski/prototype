@@ -57,6 +57,11 @@ class ExcelImporterTestProbe extends ExcelImporter
         return $this->splitCellValue($cell, $d);
     }
 
+    public function tCalculatedValueAsAtomId(Cell $cell): string
+    {
+        return $this->getCalculatedValueAsAtomId($cell);
+    }
+
     public function tFindBlockStartRows(Worksheet $ws): array
     {
         return $this->findBlockStartRows($ws);
@@ -123,9 +128,28 @@ check("text delim split", $probe->tSplitCellValue($ws->getCell('A3'), ','), ['ch
 $serial = Date::PHPToExcel(new DateTime('2024-03-15 00:00:00', new DateTimeZone('UTC')));
 $ws->setCellValueExplicit('A4', $serial, DataType::TYPE_NUMERIC);
 $ws->getStyle('A4')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
-$expectedTs = '@' . (string) Date::excelToTimestamp((int) $serial);
+$expectedTs = '@1710460800'; // 2024-03-15T00:00:00Z
 check("datetime no-delim -> single @ts", $probe->tSplitCellValue($ws->getCell('A4'), null), [$expectedTs]);
 check("datetime with delim not split",   $probe->tSplitCellValue($ws->getCell('A4'), ','), [$expectedTs]);
+
+echo "== a datetime cell keeps its time (prototype#602) ==\n";
+// 46377.447916666664 is how Excel stores 2026-12-21 10:45 UTC; its fraction lies just below 10:45:00.
+$ws->setCellValueExplicit('A5', 46377.447916666664, DataType::TYPE_NUMERIC);
+$ws->getStyle('A5')->getNumberFormat()->setFormatCode('yyyy-mm-dd hh:mm');
+check("10:45 via splitCellValue",          $probe->tSplitCellValue($ws->getCell('A5'), null), ['@1797849900']);
+check("10:45 via getCalculatedValueAsAtomId", $probe->tCalculatedValueAsAtomId($ws->getCell('A5')), '@1797849900');
+// Every second of one day, as Excel would store it, comes back as that second.
+$dayStart = 1797811200; // 2026-12-21T00:00:00Z
+$wrong = [];
+for ($s = 0; $s < 86400; $s++) {
+    $ws->setCellValueExplicit('A6', 46377 + $s / 86400, DataType::TYPE_NUMERIC);
+    $ws->getStyle('A6')->getNumberFormat()->setFormatCode('yyyy-mm-dd hh:mm:ss');
+    $got = $probe->tCalculatedValueAsAtomId($ws->getCell('A6'));
+    if ($got !== '@' . ($dayStart + $s) || $probe->tSplitCellValue($ws->getCell('A6'), null) !== [$got]) {
+        $wrong[] = $s;
+    }
+}
+check("every second of 2026-12-21 survives the import", array_slice($wrong, 0, 5), []);
 
 echo "== findBlockStartRows (block-start detection) ==\n";
 // Three blocks. Note row 8 holds a source multi-value header '[Skill,]' directly below the block
