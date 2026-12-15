@@ -18,11 +18,15 @@ export const container = process.env.PROTOTYPE_CONTAINER ?? 'prototype';
 
 let failures = 0;
 
+/* A text from outside the spec, such as an answer of the API, on one line of the log, without control characters. */
+export const oneLine = (s) => String(s).replaceAll(/[\u0000-\u001f\u007f]/g, ' ');
+
+// A message may quote an answer of the API, so it goes to the log on one line.
 export function assert(cond, msg) {
   if (cond) {
-    console.log(`  ✅ ${msg}`);
+    console.log(`  ✅ ${oneLine(msg)}`);
   } else {
-    console.error(`  ❌ ${msg}`);
+    console.error(`  ❌ ${oneLine(msg)}`);
     failures++;
   }
 }
@@ -78,6 +82,3 @@ export async function callResource(method, path, body) {
   }
   return { status: resp.status, json, text };
 }
-
-/* A text from outside the spec, such as an answer of the API, on one line of the log, without control characters. */
-export const oneLine = (s) => String(s).replaceAll(/[\u0000-\u001f\u007f]/g, ' ');
