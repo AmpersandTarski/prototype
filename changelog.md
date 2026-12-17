@@ -10,6 +10,15 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.5 (17 December 2026)
+
+* **The image is built with compiler v6.7.3** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.3`). With `CLASSIFY B ISA A`
+  and `REPRESENT A TYPE MULTITABLE`, the compiler wrote SQL for `I[A] /\ I[B]` that read a column `B` in the table of
+  `A`, so a rule or `ENFORCE` with such an intersection stopped at run time with `Unknown column 'B' in 'WHERE'`
+  (Ampersand#1812). The framework did not compensate for this fault, so nothing else changes.
+* **Dependencies:** `slim/slim` 3.13.2, `open-telemetry/sdk` 1.19.0, `open-telemetry/exporter-otlp` 1.7.0 and
+  `firebase/php-jwt` 7.3.0 in the backend (prototype#605), and `semver` 7.8.6 in the tests (prototype#608).
+
 ## v3.3.4 (15 December 2026)
 
 * **A DATETIME keeps its time of day (prototype#602).** Excel keeps a date and time as a number of days, with the
