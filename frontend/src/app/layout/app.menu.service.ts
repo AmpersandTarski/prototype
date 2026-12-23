@@ -56,8 +56,4 @@ export class MenuService {
       .get<Navbar>('app/navbar')
       .pipe(tap((navbar) => this.navbarSource.next(navbar)));
   }
-
-  public setSessionStorageItem(name: string, data: string) {
-    sessionStorage.setItem(name, data);
-  }
 }

@@ -9,7 +9,6 @@ The page describes the framework. A model can add relations on `SESSION`, such a
 | Name | Kind | Set by | Lifetime | Purpose |
 | --- | --- | --- | --- | --- |
 | `PHPSESSID` | cookie | `backend/bootstrap/framework.php` (`session_start()`) | until the browser closes | Identifies the session of the user. |
-| `menuItems` | sessionStorage | `frontend/src/app/layout/app.menu.component.ts` | until the tab closes | Caches the navigation menu, so that it is not rebuilt on every page. |
 | `adminMode` | sessionStorage | `frontend/src/app/layout/app.menu.service.ts` | until the tab closes | Remembers whether the user switched on the admin menu. |
 | `tableDensity` | sessionStorage | `frontend/src/app/shared/box-components/box-table/box-table.component.ts` | until the tab closes | Remembers per table whether the user chose roomy or compact rows. It holds names of interfaces, no data from the application. |
 
