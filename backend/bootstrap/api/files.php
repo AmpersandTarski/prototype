@@ -5,7 +5,7 @@
 use Ampersand\Controller\FileObjectController;
 
 /**
- * @var \Slim\Slim $api
+ * @var \Slim\App $api
  */
 global $api;
 

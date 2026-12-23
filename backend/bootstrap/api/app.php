@@ -8,7 +8,7 @@ use Ampersand\API\Middleware\VerifyChecksumMiddleware;
 global $ampersandApp;
 
 /**
- * @var \Slim\Slim $api
+ * @var \Slim\App $api
  */
 global $api;
 
