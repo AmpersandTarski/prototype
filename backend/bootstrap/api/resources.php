@@ -5,7 +5,7 @@
 use Ampersand\Controller\ResourceController;
 
 /**
- * @var \Slim\Slim $api
+ * @var \Slim\App $api
  */
 global $api;
 

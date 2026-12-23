@@ -93,7 +93,10 @@ class RuleEngine
         // For all hits, use CacheItemPoolInterface->getItems()
         foreach ($cache->getItems($hits) as $cacheItem) {
             /** @var \Psr\Cache\CacheItemInterface $cacheItem */
-            yield from $cacheItem->get();
+            // A cache item holds the violation pairs that Conjunct::evaluate() stored (#612)
+            /** @var array{conjId: string, src: string, tgt: string}[] $violations */
+            $violations = $cacheItem->get();
+            yield from $violations;
         }
 
         // For all non-hits, get violations from Conjunct object
