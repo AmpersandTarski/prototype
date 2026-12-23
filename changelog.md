@@ -10,6 +10,17 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.6 (23 December 2026)
+
+* **The menu of an open tab follows a rollout after one reload (Werkplaats#201).** The menu was stored in the
+  session storage of the tab under `menuItems`, and every later build used that copy, although it fetched
+  `app/navbar` anyway. Session storage survives a reload and a new login in the same tab, so a tab opened before a
+  rollout kept showing menu items of the previous version: on the LightBrain ledger Stef saw the item Design issues
+  days after it was renamed, with a link to a route that no longer existed. The menu is now built from the navbar
+  answer of each load and is no longer stored; a copy that an earlier version left in a tab is ignored.
+  `docs/reference-material/cookies-and-browser-storage.md` lists two items in session storage instead of three.
+  Guarded by `frontend/src/app/layout/app.menu.component.spec.ts` and `test/projects/privacy-and-cookies`.
+
 ## v3.3.5 (17 December 2026)
 
 * **The image is built with compiler v6.7.3** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.3`). With `CLASSIFY B ISA A`

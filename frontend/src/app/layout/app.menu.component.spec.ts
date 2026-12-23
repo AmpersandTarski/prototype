@@ -59,8 +59,6 @@ describe('AppMenuComponent', () => {
         pending.push(answer);
         return answer.asObservable();
       },
-      setSessionStorageItem: (name: string, data: string) =>
-        sessionStorage.setItem(name, data),
     };
     const layoutService = { isHorizontal: () => false, config: {} };
     return new AppMenuComponent(
@@ -74,17 +72,15 @@ describe('AppMenuComponent', () => {
   }
 
   /** Answers every open navbar request, the newest first, as a slow server may. */
-  function answerNewestFirst() {
+  function answerNewestFirst(answerWith: Navbar = navbar) {
     [...pending].reverse().forEach((answer) => {
-      answer.next(navbar);
+      answer.next(answerWith);
       answer.complete();
     });
     pending = [];
   }
 
   const labels = (items: MenuItem[]) => items.map((item) => item.label);
-  const stored = () =>
-    labels(JSON.parse(sessionStorage.getItem('menuItems') ?? '[]'));
 
   beforeEach(() => {
     sessionStorage.clear();
@@ -150,7 +146,6 @@ describe('AppMenuComponent', () => {
     refresh.next(true);
     answerNewestFirst();
     expect(labels(component.model)).toEqual(['New', 'Main menu']);
-    expect(stored()).toEqual(['Main menu']);
   });
 
   it('builds the menu on the next refresh after a navbar request failed', () => {
@@ -164,16 +159,41 @@ describe('AppMenuComponent', () => {
     expect(labels(component.model)).toEqual(['New', 'Main menu']);
   });
 
-  it('restores one menu root from session storage after overlapping refreshes', () => {
+  // A rollout renamed a menu item; the tab was open before it and is reloaded after it.
+  it('shows the menu of the new version after one reload', () => {
     const first = menu();
     first.ngOnInit();
-    refresh.next(true);
     answerNewestFirst();
     first.ngOnDestroy();
 
+    const rolledOut = {
+      ...navbar,
+      navs: navbar.navs.map((nav) =>
+        nav.id === 'Issues' ? { ...nav, label: 'Design issues' } : nav,
+      ),
+    } as Navbar;
     const reloaded = menu();
     reloaded.ngOnInit();
-    answerNewestFirst();
+    answerNewestFirst(rolledOut);
     expect(labels(reloaded.model)).toEqual(['New', 'Main menu']);
+    expect(labels(reloaded.model[1].items ?? [])).toEqual([
+      'Claims',
+      'Design issues',
+    ]);
+  });
+
+  // A tab that ran the previous version of the framework still has its copy of the menu.
+  it('ignores a menu that an earlier version left in session storage', () => {
+    sessionStorage.setItem(
+      'menuItems',
+      JSON.stringify([{ label: 'Main menu', items: [{ label: 'Retired' }] }]),
+    );
+    const component = menu();
+    component.ngOnInit();
+    answerNewestFirst();
+    expect(labels(component.model[1].items ?? [])).toEqual([
+      'Claims',
+      'Issues',
+    ]);
   });
 });

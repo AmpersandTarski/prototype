@@ -62,7 +62,8 @@ export class AppMenuComponent
     super();
   }
 
-  /* One build per load or refresh. switchMap drops the navbar answer of a build that a
+  /* One build per load or refresh, always from the navbar answer of that load, so a reload after a
+   * rollout shows the menu of the new version. switchMap drops the navbar answer of a build that a
    * newer refresh overtook, and each build assigns a complete model, so refreshes that
    * overlap (e.g. two clicks on the admin switch) cannot stack their menus into one.
    * A failed navbar request ends only its own build, so the next refresh builds again;
@@ -71,7 +72,6 @@ export class AppMenuComponent
     this.menuService.refreshSource$
       .pipe(
         tap(() => {
-          sessionStorage.removeItem('menuItems');
           this.model = [];
           this.moreSection = null;
           this.fullBarWidths = [];
@@ -136,25 +136,14 @@ export class AppMenuComponent
     }
   }
 
-  /* The complete menu for one navbar answer: the menu items from session storage when an
-   * earlier build stored them, else from the navbar; then the admin items and the 'New' section. */
+  /* The complete menu for one navbar answer: its menu items, the admin items and the 'New' section.
+   * The menu is not kept in session storage: a stored copy outlived a rollout, so an open tab
+   * kept showing menu items of the previous version, also after a reload (LightBrain, December 2026). */
   private buildMenu(navbar: Navbar): MenuItem[] {
     const isProduction = !!navbar.productionEnv;
     this.applyDefaultMenuMode(navbar);
 
-    const navbarItems = sessionStorage.getItem('menuItems');
-    let model: MenuItem[];
-    if (navbarItems != null) {
-      model = (JSON.parse(navbarItems) as Array<MenuItem>).filter(
-        (item) => item.label !== 'Admin',
-      );
-    } else {
-      model = this.menuItemsFrom(navbar);
-      this.menuService.setSessionStorageItem(
-        'menuItems',
-        JSON.stringify(model),
-      );
-    }
+    const model = this.menuItemsFrom(navbar);
 
     // Add admin menu items if admin mode is active and not in production
     if (!isProduction && this.menuService.adminMode) {
