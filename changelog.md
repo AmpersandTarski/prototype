@@ -20,7 +20,7 @@ Additional labels for pre-release and build metadata are available as extensions
 * **Static analysis:** two type annotations that Phan 6.1.0 rejects are corrected (prototype#612); no runtime
   behaviour changes.
 * **Dependencies:** `firebase/php-jwt` 7.3.1 in the backend (prototype#613), and `postcss-selector-parser` 7.2.1,
-  `http-cache-semantics` 4.3.0 and `axios` 1.23.0 in the frontend (prototype#615, #616, #617).
+  `http-cache-semantics` 4.3.0 and `axios` 1.23.0 in the frontend (prototype#617, #615 and #616).
 
 ## v3.3.6 (23 December 2026)
 
