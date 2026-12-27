@@ -10,6 +10,18 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.7 (27 December 2026)
+
+* **The image is built with compiler v6.7.4** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.4`). A rule with a union
+  on the left of `|-`, such as `RULE ab : a \/ b |- c`, got a false warning about a Cartesian product, and its
+  violation query enumerated all pairs of `V[A*B]`. The compiler now normalises the violations to `(a \/ b) - c`,
+  which the SQL generator computes as an anti-join, so the warning goes and the query no longer reads `V`
+  (Ampersand#1814). The violations are the same pairs, so the framework changes nothing else.
+* **Static analysis:** two type annotations that Phan 6.1.0 rejects are corrected (prototype#612); no runtime
+  behaviour changes.
+* **Dependencies:** `firebase/php-jwt` 7.3.1 in the backend (prototype#613), and `postcss-selector-parser` 7.2.1,
+  `http-cache-semantics` 4.3.0 and `axios` 1.23.0 in the frontend (prototype#615, #616, #617).
+
 ## v3.3.6 (23 December 2026)
 
 * **The menu of an open tab follows a rollout after one reload (Werkplaats#201).** The menu was stored in the
