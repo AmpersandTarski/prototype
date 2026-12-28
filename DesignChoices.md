@@ -1179,6 +1179,55 @@ Technisch: `Concept::getRestoredGeneralizations`, `Transaction::restoreClassific
 and `deleteFromSpecializationTables`; in Ampersand the metadata `multicontext.classify` (`flattenSystem`),
 the field `restoredGeneralizations` in `concepts.json` and `writtenDatabases` of `ampersand deploy`.
 
+---
+
+**The restoration of a classification reads without locks and writes only the atoms that are missing**
+OK-44 · geldig · 2026-12-28 · herkomst: prototype#621, the design ledger of LightBrain (Werkplaats#382), Stef Joosten (28 December 2026: "pak #621 op tot en met de release")
+
+Before the rules are evaluated, the application reads with a plain `SELECT` which atoms of a specific concept
+the table of a restored generalization lacks, and inserts those atoms by value. When no atom is missing, it
+writes nothing.
+
+Overwegingen:
+
+1. The purpose is that a request that changes nothing answers without waiting for the transaction of another
+   request. Every request restores the classifications when it sets up its session, also a GET, because
+   `AmpersandApp::setSession` runs the ExecEngine and that run begins with the restoration.
+2. The restoration was one `INSERT … SELECT` per classification. Under REPEATABLE READ, the isolation level
+   of MariaDB that the framework leaves as it is, such a statement puts a shared lock on every row it reads. A transaction
+   that had added an atom of the specific concept held that row until it ended, so every other request waited
+   for it, and got error 1205 after the lock wait timeout of 50 s.
+3. Measured on the ledger of LightBrain (framework v3.3.6): during a PATCH that made one new atom and took
+   94 s, a GET in an existing session and a GET without a cookie both answered HTTP 500 after 50.4 s. In the
+   regression project `reader-during-write` a reader waited 39.8 s for a transaction held open for 40 s, on
+   this statement, and answers in 0.1 s with this choice.
+4. A plain `SELECT` is answered from the snapshot of the transaction, without locks, as in `materializePairs`
+   (prototype#600). In that snapshot the atom of an open transaction does not exist. The request that adds
+   it stores it in the table of the generalization itself (`MysqlDB::addAtom`), so nothing is lost.
+5. Two requests can find the same missing atom. The insert sets the concept columns of a row that exists
+   already to the same atom, as the insert of a single atom does, so the second request changes nothing.
+6. Which classifications an application restores stays as OK-38 states it.
+7. Rejected: leaving the restoration out for a classification within one application, where `addAtom` keeps
+   it already. An application of another context may write a table in the database of this application
+   without knowing the classification, as the migration context does (OK-27), and the generated files do not
+   say whether one does. The gain would be small: on the ledger of the Werkplaats, with 48 pairs of tables
+   and 4,606 artefacts, the reads of one restoration take about 10 ms together. A reader in a system of
+   contexts would still wait.
+8. Rejected: READ COMMITTED for the restoring statement or for the connection. The isolation level holds for
+   a whole transaction, and under READ COMMITTED every rule query of a transaction reads another state of the
+   database.
+9. Rejected: no ExecEngine run while a session is set up. A new session adds an atom of SESSION, and the
+   rules over it, such as the allowed roles, are maintained by that run.
+
+Impact op de specificatie: none.
+
+Impact in productie: a request no longer waits for a running transaction that adds an atom of a specialisation
+with a table of its own (`REPRESENT … TYPE MULTITABLE`, or a concept of another context). A transaction that
+makes atoms takes as long as before; prototype#622 is about that time.
+
+Technisch: `MysqlDB::copyAtomsToGeneralization` and `insertAtomsInTable`; the regression project
+`reader-during-write`.
+
 **The Dockerfile pins the PHP patch release, so that every release of the framework states which PHP it carries**
 OK-28 · geldig · 2026-10-21 · herkomst: Stef, 21 October 2026 (the PHP leak CVE-2026-109618 and CVE-2026-109619; "bouw met tag php-8.3.36"), v2.18.1
 

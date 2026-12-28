@@ -10,6 +10,18 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.9 (28 December 2026)
+
+* **A request that reads no longer waits for a transaction that adds an atom (prototype#621).** With a
+  specialisation in a table of its own (`REPRESENT … TYPE MULTITABLE`, or a concept of another context), every
+  request, also a GET, stores the atoms of the specialisation that the table of the generalisation lacks when it
+  sets up its session. It did so with an `INSERT … SELECT`, which under REPEATABLE READ waits for a transaction
+  that added an atom of the specialisation and is still open. On the design ledger of LightBrain a PATCH that made
+  one new artefact took 94 s, and every GET in that time answered HTTP 500 after 50 s, the lock wait timeout of
+  MariaDB (Werkplaats#382). The application now reads the missing atoms with a plain `SELECT`, which takes no
+  locks, and inserts only those (OK-44). A transaction that makes an atom takes as long as before; prototype#622
+  is about that time. The test project `reader-during-write` guards it.
+
 ## v3.3.8 (28 December 2026)
 
 * **An install of the meta population removes the access that an earlier model granted (prototype#599).** A model
