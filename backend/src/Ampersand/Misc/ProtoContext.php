@@ -7,7 +7,7 @@ use Ampersand\Core\Relation;
 
 abstract class ProtoContext
 {
-    // Concept labels (i.e. the names as used in Ampersand scripts)
+    // Concept names, as the compiler writes them in concepts.json (a label can differ from the name)
     const
         CPT_ROLE            = 'PrototypeContext.Role',
         CPT_IFC             = 'PrototypeContext.Interface',
@@ -18,16 +18,9 @@ abstract class ProtoContext
         CPT_SESSION         = 'SESSION',
         CPT_ACTOR           = 'ACTOR'; // only in a script that uses actors (OK-41)
 
-    const CONCEPTS = [
-        self::CPT_ROLE,
-        self::CPT_IFC,
-        self::CPT_LABEL,
-        self::CPT_NAV_MENU,
-        self::CPT_NAV_ITEM,
-        self::CPT_DATETIME,
-        // self::CPT_SESSION, // don't include this one, because this population does not need to be exported
-    ];
-    
+    // The namespace in which the compiler puts the concepts and relations of the meta model
+    const NAME_PREFIX = 'PrototypeContext.';
+
     // Relation signatures with notation: rel[src*tgt]
     const
         REL_IFC_ROLES               = 'PrototypeContext.ifcRoles[PrototypeContext.Interface*PrototypeContext.Role]',
@@ -55,23 +48,6 @@ abstract class ProtoContext
     const
         IFC_ACTOR_CLAIMS            = 'ActorClaims';
 
-    const RELATIONS = [
-        self::REL_IFC_ROLES,
-        self::REL_IFC_IS_PUBLIC,
-        self::REL_IFC_IS_API,
-        self::REL_IFC_LABEL,
-        self::REL_ROLE_LABEL,
-        self::REL_SESSION_ALLOWED_ROLES,
-        self::REL_SESSION_ACTIVE_ROLES,
-        // self::REL_SESSION_LAST_ACCESS, // don't include this one, because this population does not need to be exported
-        self::REL_NAV_LABEL,
-        self::REL_NAV_IS_VISIBLE,
-        self::REL_NAV_IS_PART_OF,
-        self::REL_NAV_IFC,
-        self::REL_NAV_SEQ_NR,
-        self::REL_NAV_SUB_OF,
-    ];
-
     // Special role atoms (ids as used in the PrototypeContext population)
     const
         ROLE_ANY            = 'Any',        // wildcard role: every authenticated role satisfies "Any"
@@ -80,13 +56,23 @@ abstract class ProtoContext
     const
         IFC_MENU_ITEMS      = 'PrototypeContext.MenuItems';
 
+    /**
+     * True for a concept of the meta model (OK-45)
+     *
+     * The name of the concept decides. Its label differs: the compiler gives PrototypeContext.Role the label Role.
+     */
     public static function containsConcept(Concept $cpt): bool
     {
-        return in_array($cpt->getLabel(), self::CONCEPTS);
+        return str_starts_with($cpt->getId(), self::NAME_PREFIX);
     }
 
+    /**
+     * True for a relation of the meta model (OK-45)
+     *
+     * A relation that a script declares on a concept of the meta model has a name of its own, so it is not one of these.
+     */
     public static function containsRelation(Relation $rel): bool
     {
-        return in_array($rel->getSignature(), self::RELATIONS);
+        return str_starts_with($rel->name, self::NAME_PREFIX);
     }
 }
