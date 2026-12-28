@@ -12,7 +12,8 @@ Additional labels for pre-release and build metadata are available as extensions
 
 ## v3.3.9 (28 December 2026)
 
-* **A request that reads no longer waits for a transaction that adds an atom (prototype#621).** With a
+* **The restoration of classifications no longer makes a request wait for a transaction that adds an atom
+  (prototype#621).** With a
   specialisation in a table of its own (`REPRESENT … TYPE MULTITABLE`, or a concept of another context), every
   request, also a GET, stores the atoms of the specialisation that the table of the generalisation lacks when it
   sets up its session. It did so with an `INSERT … SELECT`, which under REPEATABLE READ waits for a transaction

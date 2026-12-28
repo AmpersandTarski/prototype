@@ -7,6 +7,7 @@
  * stack; without them a spec runs against the dev stack.
  */
 import { execSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +38,14 @@ export function failureCount() {
 
 export function run(cmd, opts = {}) {
   execSync(cmd, { stdio: 'inherit', cwd: repoRoot, ...opts });
+}
+
+// The docker client, taken from a directory that only root writes, so that a spec does not run
+// whatever the PATH of its shell offers under that name.
+export function dockerClient() {
+  const client = ['/usr/bin/docker', '/usr/local/bin/docker'].find((path) => existsSync(path));
+  if (!client) throw new Error('no docker client in /usr/bin or /usr/local/bin');
+  return client;
 }
 
 // A fresh worktree has no test/node_modules yet (gitignored); install them on demand.

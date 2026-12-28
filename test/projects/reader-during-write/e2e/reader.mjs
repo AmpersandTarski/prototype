@@ -13,18 +13,18 @@
  * Run via `test/run-regression.sh reader-during-write`.
  */
 import { execFileSync, spawn } from 'node:child_process';
+import { baseUrl, container, dockerClient, oneLine } from '../../../spec-support/browser-spec.mjs';
 
-const baseUrl = process.env.PROTOTYPE_URL ?? 'http://localhost';
-const dbContainer = (process.env.PROTOTYPE_CONTAINER ?? 'prototype').replace(/-prototype$/, '-db');
+const docker = dockerClient();
+const dbContainer = container.replace(/-prototype$/, '-db');
 
 const HOLD_SECONDS = 40; // how long the writer keeps its transaction open
 const LIMIT_MS = 15000; // a reader answers within this time; a reader that waits takes HOLD_SECONDS
 
 let failures = 0;
-// A detail comes from the server, so it is printed on one line without control characters.
-const oneLine = (text) => String(text).replaceAll(/[\u0000-\u001f\u007f]/g, ' ');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// A detail comes from the server, so it is printed on one line without control characters.
 function check(label, ok, detail = '') {
   if (ok) {
     console.log('✓ %s', label);
@@ -38,7 +38,7 @@ const MARIADB = ['exec', dbContainer, 'mariadb', '-uampersand', '-pampersand', '
 const ANSI = "SET sql_mode='ANSI,TRADITIONAL'; ";
 
 function sql(database, query) {
-  return execFileSync('docker', [...MARIADB, database, '-e', ANSI + query], { encoding: 'utf8' }).trim();
+  return execFileSync(docker, [...MARIADB, database, '-e', ANSI + query], { encoding: 'utf8' }).trim();
 }
 
 // The statements that wait for a lock at this moment, to name the cause when a reader is late
@@ -73,7 +73,7 @@ async function readDuringWrite(label, database, cookie) {
 let writer = null;
 try {
   const database = execFileSync(
-    'docker',
+    docker,
     [...MARIADB, '-e', "SELECT TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_NAME = 'memo' LIMIT 1"],
     { encoding: 'utf8' }
   ).trim();
@@ -86,7 +86,7 @@ try {
   if (cookie === '') throw new Error('the first request set no session cookie');
 
   // The writer: a new memo in the table of Memo and in the table of Doc, not committed
-  writer = spawn('docker', [
+  writer = spawn(docker, [
     ...MARIADB, database, '-e',
     `${ANSI}START TRANSACTION; INSERT INTO "memo" ("Memo") VALUES ('held'); INSERT INTO "doc" ("Doc") VALUES ('held');`
       + ` SELECT SLEEP(${HOLD_SECONDS}); ROLLBACK;`,
@@ -97,8 +97,11 @@ try {
     await sleep(200);
   }
 
-  await readDuringWrite('a GET in a session that exists', database, cookie);
-  await readDuringWrite('a GET in a new session', database, '');
+  // Both readers at once, so that each of them meets the open transaction
+  await Promise.all([
+    readDuringWrite('a GET in a session that exists', database, cookie),
+    readDuringWrite('a GET in a new session', database, ''),
+  ]);
 
   const open = sql(database, 'SELECT COUNT(*) FROM information_schema.INNODB_TRX WHERE trx_rows_modified > 0');
   check('the writing transaction was still open when both readers had their answer', open !== '0', `open transactions: ${open}`);

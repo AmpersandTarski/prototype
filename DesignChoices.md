@@ -1199,20 +1199,26 @@ Overwegingen:
    for it, and got error 1205 after the lock wait timeout of 50 s.
 3. Measured on the ledger of LightBrain (framework v3.3.6): during a PATCH that made one new atom and took
    94 s, a GET in an existing session and a GET without a cookie both answered HTTP 500 after 50.4 s. In the
-   regression project `reader-during-write` a reader waited 39.8 s for a transaction held open for 40 s, on
-   this statement, and answers in 0.1 s with this choice.
+   regression project `reader-during-write` a reader in an existing session and one in a new session each
+   waited 39.8 s for a transaction held open for 40 s, on this statement, and answer in 0.1 s with this choice.
+   The writer of that project is a database connection that adds an atom as `addAtom` does; whether a request
+   of a model with rules waits on another statement of a real transaction is measured on that model.
 4. A plain `SELECT` is answered from the snapshot of the transaction, without locks, as in `materializePairs`
    (prototype#600). In that snapshot the atom of an open transaction does not exist. The request that adds
    it stores it in the table of the generalization itself (`MysqlDB::addAtom`), so nothing is lost.
 5. Two requests can find the same missing atom. The insert sets the concept columns of a row that exists
    already to the same atom, as the insert of a single atom does, so the second request changes nothing.
+   It does wait for the first if that one is still open: measured, a reader waited 19.8 s for a transaction
+   that had inserted the same atom in the table of the generalization and stayed open for 20 s. That happens
+   only for an atom that another application committed, so in a system of contexts, and it happened with
+   the `INSERT … SELECT` as well.
 6. Which classifications an application restores stays as OK-38 states it.
 7. Rejected: leaving the restoration out for a classification within one application, where `addAtom` keeps
    it already. An application of another context may write a table in the database of this application
    without knowing the classification, as the migration context does (OK-27), and the generated files do not
    say whether one does. The gain would be small: on the ledger of the Werkplaats, with 48 pairs of tables
-   and 4,606 artefacts, the reads of one restoration take about 10 ms together. A reader in a system of
-   contexts would still wait.
+   and 4,606 artefacts, the reads of one restoration take 9 to 10 ms together, measured in the database. A
+   reader in a system of contexts would still wait.
 8. Rejected: READ COMMITTED for the restoring statement or for the connection. The isolation level holds for
    a whole transaction, and under READ COMMITTED every rule query of a transaction reads another state of the
    database.
@@ -1221,9 +1227,9 @@ Overwegingen:
 
 Impact op de specificatie: none.
 
-Impact in productie: a request no longer waits for a running transaction that adds an atom of a specialisation
-with a table of its own (`REPRESENT … TYPE MULTITABLE`, or a concept of another context). A transaction that
-makes atoms takes as long as before; prototype#622 is about that time.
+Impact in productie: the restoration of classifications in a request no longer waits for a running transaction
+that adds an atom of a specialisation with a table of its own (`REPRESENT … TYPE MULTITABLE`, or a concept of
+another context). A transaction that makes atoms takes as long as before; prototype#622 is about that time.
 
 Technisch: `MysqlDB::copyAtomsToGeneralization` and `insertAtomsInTable`; the regression project
 `reader-during-write`.
