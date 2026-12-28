@@ -8,6 +8,7 @@
 namespace Ampersand\Misc;
 
 use Ampersand\Core\Atom;
+use Ampersand\Core\Link;
 use Ampersand\Exception\InvalidConfigurationException;
 use Ampersand\Interfacing\Ifc;
 use Ampersand\Model;
@@ -59,7 +60,49 @@ class Installer
             }
         }
 
+        $this->removeStaleInterfaceAccess($model);
+
         return $this;
+    }
+
+    /**
+     * Relations that say who may use an interface, and that an import only adds to
+     *
+     * ifcRoles is a table of its own, isPublic and isAPI are columns that an import sets and never unsets.
+     * The label of an interface is left out: it is a column that an import overwrites,
+     * and deleting it here would leave an interface without the label that rule TOT demands.
+     */
+    const INTERFACE_ACCESS_RELATIONS = [
+        ProtoContext::REL_IFC_ROLES,
+        ProtoContext::REL_IFC_IS_PUBLIC,
+        ProtoContext::REL_IFC_IS_API,
+    ];
+
+    /**
+     * Remove the access pairs of remaining interfaces that the model no longer defines (#599)
+     *
+     * Without this, a model that narrows the roles of an interface, or makes a public interface private,
+     * keeps the old access after an install without a full reset, because the import adds pairs and removes none.
+     * The model is the only source of these pairs, so a pair added at runtime is removed as well.
+     * A pair (ifc, Any) of an interface that stays public is derived again by the ExecEngine rule EquivalenceInsRoles.
+     */
+    protected function removeStaleInterfaceAccess(Model $model): void
+    {
+        $key = fn (Link $link): string => $link->relation()->getSignature() . "\0" . $link->src()->getId() . "\0" . $link->tgt()->getId();
+
+        $modelPairs = [];
+        foreach ($model->getMetaPopulation()->getLinks() as $link) {
+            $modelPairs[$key($link)] = true;
+        }
+
+        foreach (self::INTERFACE_ACCESS_RELATIONS as $signature) {
+            foreach ($model->getRelation($signature)->getAllLinks() as $link) {
+                if (!isset($modelPairs[$key($link)])) {
+                    $this->logger->info("Remove {$link}, because the model no longer defines it");
+                    $link->delete();
+                }
+            }
+        }
     }
 
     /**

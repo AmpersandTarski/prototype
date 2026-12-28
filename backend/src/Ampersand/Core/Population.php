@@ -154,6 +154,14 @@ class Population
         );
     }
 
+    /**
+     * @return \Ampersand\Core\Link[]
+     */
+    public function getLinks(): array
+    {
+        return array_values($this->links);
+    }
+
     protected function importAtoms(): void
     {
         $total = count($this->atoms);
