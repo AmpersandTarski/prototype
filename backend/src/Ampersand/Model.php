@@ -302,19 +302,21 @@ class Model
     /**
      * Return meta population for this Ampersand model
      *
-     * Population is added to user population by SystemContext grinder in Ampersand compiler
+     * Population is added to user population by SystemContext grinder in Ampersand compiler.
+     * It is the part of the initial population in the namespace of the meta model (OK-45):
+     * the roles, the interfaces and who may use them.
      */
     public function getMetaPopulation(): Population
     {
         // Start with initial population
         $population = $this->getInitialPopulation();
 
-        // Filter by concepts defined in ProtoContext
+        // Filter by the concepts of the meta model
         $population = $population->filterAtoms(function (Atom $atom) {
             return ProtoContext::containsConcept($atom->concept);
         });
-        
-        // Filter by relations defined in ProtoContext
+
+        // Filter by the relations of the meta model
         $population = $population->filterLinks(function (Link $link) {
             return ProtoContext::containsRelation($link->relation());
         });

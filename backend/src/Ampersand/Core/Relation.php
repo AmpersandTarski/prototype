@@ -205,15 +205,19 @@ class Relation
      */
     public function __toString(): string
     {
-        return $this->getSignature();
+        // For a message to a reader: the concepts by their labels. It does not identify the relation.
+        return "{$this->name}[{$this->srcConcept}*{$this->tgtConcept}]";
     }
-    
+
     /**
      * Return signature of relation (format: relName[srcConceptName*tgtConceptName])
+     *
+     * This is the signature the compiler wrote, with the names of the concepts. It identifies the relation,
+     * so it is the form to compare with, for instance with the constants of ProtoContext (prototype#625).
      */
     public function getSignature(): string
     {
-        return "{$this->name}[{$this->srcConcept}*{$this->tgtConcept}]";
+        return $this->signature;
     }
     
     /**

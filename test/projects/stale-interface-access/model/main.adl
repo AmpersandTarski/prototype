@@ -1,9 +1,10 @@
 CONTEXT StaleInterfaceAccess IN ENGLISH
 
--- Regression model for prototype#599. Each interface is granted to one role.
+-- Regression model for prototype#599 and prototype#625.
+-- Decisions and Overview are each granted to one role, and Agenda is public.
 -- The spec puts access pairs in the database that an earlier model granted:
 -- (Decisions, Any), as when Decisions had no FOR-clause, and isPublic for Overview.
--- A cleanup and install of the meta population must remove both.
+-- A cleanup and install of the meta population must remove both, and keep what this model defines.
 
 REPRESENT Text TYPE ALPHANUMERIC
 RELATION note[SESSION*Text] [UNI]
@@ -16,5 +17,11 @@ INTERFACE Decisions ON StaleInterfaceAccess FOR Decider : "_SESSION"[SESSION] cR
    ]
 
 INTERFACE Overview ON StaleInterfaceAccess FOR Reader : "_SESSION"[SESSION] cRud BOX <FORM>
+   [ "note" : note cRUd
+   ]
+
+-- An interface without FOR is public: the model defines its pair in isPublic,
+-- and rule EquivalenceInsRoles derives (Agenda, Any). A cleanup must keep both (prototype#625).
+INTERFACE Agenda ON StaleInterfaceAccess : "_SESSION"[SESSION] cRud BOX <FORM>
    [ "note" : note cRUd
    ]
