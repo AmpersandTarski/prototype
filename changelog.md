@@ -30,6 +30,12 @@ Additional labels for pre-release and build metadata are available as extensions
   An application that calls the cleanup, the install and an import of `populations.json` ends in the same state
   as before. The test project `stale-interface-access` guards all of this.
 
+  For the writer of an extension in PHP: `Relation::getSignature()` returns the signature of the compiler, with
+  the names of the concepts (`PrototypeContext.ifcRoles[PrototypeContext.Interface*PrototypeContext.Role]`); it
+  returned their labels. For a model whose concepts have no label of their own the two are the same. The constants
+  `ProtoContext::CONCEPTS` and `ProtoContext::RELATIONS` are gone; `ProtoContext::containsConcept` and
+  `containsRelation` answer the same question.
+
 ## v3.4.0 (28 December 2026)
 
 * **The image is built with compiler v6.10.1** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.10.1`), up from v6.7.4.
