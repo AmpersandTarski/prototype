@@ -92,11 +92,15 @@ class InstallerController extends AbstractController
     {
         $this->guard();
 
-        $trasaction = $this->app->newTransaction();
+        $transaction = $this->app->newTransaction();
 
         $this->installer->cleanupMetaPopulation($this->app->getModel());
 
-        $trasaction->runExecEngine()->close(dryRun: false, ignoreInvariantViolations: false);
+        $transaction->runExecEngine()->close(dryRun: false, ignoreInvariantViolations: false);
+        // Without this check a rolled back cleanup answered success and left the old access in place (#599)
+        if ($transaction->isRolledBack()) {
+            throw new MetaModelException("Cleanup of meta population does not satisfy invariant rules. See log files");
+        }
 
         return $this->success($response);
     }

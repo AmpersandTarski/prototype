@@ -10,6 +10,17 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.3.8 (28 December 2026)
+
+* **An install of the meta population removes the access that an earlier model granted (prototype#599).** A model
+  that narrowed the roles of an interface, or made a public interface private, left the old pairs in `ifcRoles` and
+  `isPublic` after `admin/installer/metapopulation/cleanup` and `metapopulation/install`, because the import adds
+  pairs and removes none. A session without the new role could still use the interface (Werkplaats#350). The cleanup
+  now removes, for every interface that remains, the pairs in `ifcRoles`, `isPublic` and `isAPI` that the model no
+  longer defines. The model is the only source of these pairs, so a pair added at runtime is removed as well.
+  The cleanup call now answers with an error when its transaction is rolled back, as the install call already did.
+  The test project `stale-interface-access` guards it.
+
 ## v3.3.7 (27 December 2026)
 
 * **The image is built with compiler v6.7.4** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.7.4`). A rule with a union

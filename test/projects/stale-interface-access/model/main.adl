@@ -1,0 +1,20 @@
+CONTEXT StaleInterfaceAccess IN ENGLISH
+
+-- Regression model for prototype#599. Each interface is granted to one role.
+-- The spec puts access pairs in the database that an earlier model granted:
+-- (Decisions, Any), as when Decisions had no FOR-clause, and isPublic for Overview.
+-- A cleanup and install of the meta population must remove both.
+
+REPRESENT Text TYPE ALPHANUMERIC
+RELATION note[SESSION*Text] [UNI]
+MEANING "A note known in the current session."
+
+ENDCONTEXT
+
+INTERFACE Decisions ON StaleInterfaceAccess FOR Decider : "_SESSION"[SESSION] cRud BOX <FORM>
+   [ "note" : note cRUd
+   ]
+
+INTERFACE Overview ON StaleInterfaceAccess FOR Reader : "_SESSION"[SESSION] cRud BOX <FORM>
+   [ "note" : note cRUd
+   ]
