@@ -1,0 +1,27 @@
+CONTEXT ReaderDuringWrite IN ENGLISH
+PURPOSE CONTEXT ReaderDuringWrite
+{+ Test project for a request that reads while another request holds a transaction open that
+   adds an atom (prototype#621). Memo is a specialisation of Doc with a table of its own
+   (MULTITABLE), so the application restores the classification `Memo ISA Doc` before it
+   evaluates rules: it stores every memo in the table of Doc. The population is synthetic. +}
+
+REPRESENT Title TYPE ALPHANUMERIC
+
+CLASSIFY Memo ISA Doc
+REPRESENT Doc TYPE MULTITABLE
+-- Memo has a relation of its own, as is usual in a MULTITABLE hierarchy, so it gets a table.
+RELATION title  [Doc*Title]  [UNI]
+RELATION sender [Memo*Title] [UNI]
+
+POPULATION Doc  CONTAINS [ "d1" ]
+POPULATION Memo CONTAINS [ "memo1" ]
+POPULATION title  CONTAINS [ ("d1", "A note"), ("memo1", "A memo") ]
+POPULATION sender CONTAINS [ ("memo1", "Ann") ]
+
+ENDCONTEXT
+
+INTERFACE Docs : "_SESSION";V[SESSION*Doc] cRud BOX<TABLE>
+  [ "Doc"   : I     cRud
+  , "Title" : title cRud
+  ]
+INTERFACE Docs ON ReaderDuringWrite

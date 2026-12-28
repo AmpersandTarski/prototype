@@ -770,22 +770,32 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
      */
     protected function insertAtomInTable(MysqlDBTable $table, string $atomId): void
     {
-        $cols = $table->getCols();
-        
+        $this->insertAtomsInTable($table, [$atomId]);
+    }
+
+    /**
+     * Insert atoms in every concept column of a concept table, with one statement
+     *
+     * A row that the table holds already keeps its place: the statement sets its concept columns to the atom again.
+     *
+     * @param string[] $atomIds the database representation of the atoms, escaped
+     */
+    protected function insertAtomsInTable(MysqlDBTable $table, array $atomIds): void
+    {
+        $colNames = array_keys($table->getCols()); // getCols() refuses a table without columns
+
         // Create query string: "<col1>", "<col2>", etc
-        $allConceptCols = '"' . implode('", "', $table->getColNames()) . '"';
-        
-        // Create query string: '<newAtom>', '<newAtom', etc
-        $atomIdsArray = array_fill(0, count($cols), $atomId);
-        $allValues = "'".implode("', '", $atomIdsArray)."'";
-        
-        $str = '';
-        foreach ($cols as $col) {
-            $str .= ", \"{$col->getName()}\" = '{$atomId}'";
-        }
-        $duplicateStatement = substr($str, 1);
-        
-        $this->execute("INSERT INTO \"{$table->getName()}\" ($allConceptCols) VALUES ($allValues)"
+        $allConceptCols = '"' . implode('", "', $colNames) . '"';
+
+        // Create query string per atom: ('<newAtom>', '<newAtom>', etc)
+        $rows = array_map(
+            fn (string $atomId) => "('" . implode("', '", array_fill(0, count($colNames), $atomId)) . "')",
+            $atomIds
+        );
+
+        $duplicateStatement = implode(", ", array_map(fn (string $col) => "\"{$col}\" = VALUES(\"{$col}\")", $colNames));
+
+        $this->execute("INSERT INTO \"{$table->getName()}\" ($allConceptCols) VALUES " . implode(", ", $rows)
                   ." ON DUPLICATE KEY UPDATE $duplicateStatement");
     }
 
@@ -796,6 +806,15 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
      * every atom of the specific concept has to be an atom of the generic concept, and the generic
      * concept is stored in the database of its owner. Another application can add an atom to the
      * specific concept without knowing of this classification.
+     *
+     * The missing atoms are read with a plain SELECT, which InnoDB answers from the snapshot of the
+     * transaction without locks, and are then inserted by value. Every request restores the
+     * classifications when it sets up its session, also a request that only reads. Under
+     * REPEATABLE READ an `INSERT … SELECT` puts a shared lock on every row it reads, so it waited for
+     * a transaction of another request that had added an atom of the specific concept and was still
+     * open: the reader answered when that transaction ended, or with error 1205 after the lock wait
+     * timeout (prototype#621). In the snapshot the atom of an open transaction does not exist; the
+     * request that adds it stores it in the generalization itself (see addAtom).
      *
      * @return int the number of atoms that were added to the generalization
      */
@@ -811,16 +830,17 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
         }
         $fromCol = $from->getFirstCol()->getName();
         $toCol = $to->getFirstCol()->getName();
-        $toCols = '"' . implode('", "', $to->getColNames()) . '"';
-        $values = implode(', ', array_fill(0, count($to->getCols()), "s.\"{$fromCol}\""));
 
-        $this->execute(
-            "INSERT INTO \"{$to->getName()}\" ($toCols)"
-            . " SELECT $values FROM \"{$from->getName()}\" AS s"
+        $missing = array_column((array) $this->execute(
+            "SELECT s.\"{$fromCol}\" AS \"atomId\" FROM \"{$from->getName()}\" AS s"
             . " WHERE s.\"{$fromCol}\" IS NOT NULL"
             . " AND s.\"{$fromCol}\" NOT IN (SELECT g.\"{$toCol}\" FROM \"{$to->getName()}\" AS g WHERE g.\"{$toCol}\" IS NOT NULL)"
-        );
-        return max(0, (int) $this->dbLink->affected_rows);
+        ), 'atomId');
+
+        foreach (array_chunk($missing, 500) as $chunk) {
+            $this->insertAtomsInTable($to, array_map(fn (mixed $atomId) => (string) $this->escape((string) $atomId), $chunk));
+        }
+        return count($missing);
     }
 
     /**
