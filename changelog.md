@@ -10,6 +10,17 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.4.0 (28 December 2026)
+
+* **The image is built with compiler v6.10.1** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.10.1`), up from v6.7.4.
+  The four compiler releases in between serve the Atlas of RAP, which edits a script through `ampersand serve`
+  (Ampersand#1781). `showP` now writes a script in the order in which it was written; FormalAmpersand has a sort key
+  for every place in a script (`FormalAmpersand.sortKey`), and the origins of patterns, concept definitions and
+  classifications; and the twin of `ampersand serve` keeps the user's script, so an edit of the Atlas changes only
+  the text of the element it concerns. The lexer counts an escaped quote `\"` as two columns, so a column in a
+  message of the compiler after such a quote is one lower than before. A generated prototype behaves as before:
+  the regression set of the framework passes (35 projects, 0 failed, ifc45 known red as before).
+
 ## v3.3.9 (28 December 2026)
 
 * **The restoration of classifications no longer makes a request wait for a transaction that adds an atom
