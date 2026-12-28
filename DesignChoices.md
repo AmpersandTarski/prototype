@@ -1234,6 +1234,60 @@ another context). A transaction that makes atoms takes as long as before; protot
 Technisch: `MysqlDB::copyAtomsToGeneralization` and `insertAtomsInTable`; the regression project
 `reader-during-write`.
 
+**The meta population is the part of the initial population in the namespace of the meta model**
+OK-45 · geldig · 2026-12-28 · herkomst: prototype#625, measured on a trial of the Artefactenkaart of the Werkplaats on framework v3.3.9
+
+A concept or a relation belongs to the meta model when its name begins with `PrototypeContext.`. The meta
+population of a model consists of the atoms of those concepts and the pairs of those relations in
+`populations.json`.
+
+Overwegingen:
+
+1. The purpose is that an application that follows a new model without a full reinstall has, after
+   `metapopulation/cleanup` and `metapopulation/install`, the roles, the interfaces and the access of that
+   model. The cleanup compares the access pairs in the database with the meta population (prototype#599), and
+   the install imports the meta population.
+2. The meta model was named by two lists in `ProtoContext`, of six concepts and thirteen relations, and a
+   concept was compared with them by its label, a relation by a signature built from labels. The lists hold
+   names. The compiler gives `PrototypeContext.Role` the label `Role`, so nothing matched and the meta
+   population was empty.
+3. Before v3.3.8 an empty meta population meant that `metapopulation/install` imported nothing. In v3.3.8,
+   v3.3.9 and v3.4.0 the cleanup removes every access pair that the meta population lacks, so it removed them
+   all. Measured on the Artefactenkaart, a model with 180 interfaces: `ifcRoles`, `isPublic` and `isAPI` went
+   from 188, 168 and 87 pairs to 0, and every interface answered 403 until an import. Measured on the
+   regression project `stale-interface-access` at v3.4.0: after the cleanup `ifcRoles` held none of the 8
+   pairs of the model.
+4. A name identifies a concept or a relation; a label is what a reader sees. So the name decides, and
+   `Relation::getSignature()` returns the signature of the compiler, which has the names of the concepts.
+5. The namespace decides, because the compiler decides what the meta model contains, and it grows. The lists
+   lacked `ifcConcept`, which a later compiler added with the rule that every interface has a concept.
+   Measured with the lists compared by name: an install with `defaultPop=false` answered 500 on that rule,
+   for all 8 interfaces of the regression project.
+6. A relation that a script declares on a concept of the meta model, such as
+   `Kernkaart.artefactBegrip[Kernkaart.Artefact*PrototypeContext.ConceptName]`, has a name in the namespace
+   of the script. Its pairs are population of the application.
+7. `populations.json` has no pairs of the relations of the navigation menu or of a session: 0 pairs in each
+   of them, in the regression project and in the Artefactenkaart. So an install of the meta population leaves
+   a menu that a user edited as it is.
+8. Rejected: adding the missing relations to the lists. They would be complete until the next addition of
+   the compiler, and what is missing shows only in an install without the initial population.
+9. Rejected: comparing in the cleanup with the pairs of the three access relations in `populations.json`,
+   and leaving the install as it was. An application that calls the cleanup and the install would then lack
+   the access of an interface that the new model adds or narrows, until it also imports `populations.json`.
+
+Impact op de specificatie: none.
+
+Impact in productie: `metapopulation/cleanup` keeps the access pairs that the model defines.
+`metapopulation/install` imports the roles, the interfaces, their labels and their access, and its
+transaction satisfies the invariants; it imported nothing. `admin/installer?defaultPop=false` installs an
+application with its roles and access and without the population of the script; on the regression project
+at v3.4.0 it answered 500. `admin/utils/regenerate-all-atom-ids` skips the roles and the interfaces, as its
+code intends; it renamed them. An application that calls the cleanup, the install and an import of
+`populations.json` ends in the same state as before v3.3.8, and its interfaces stay open between the steps.
+
+Technisch: `ProtoContext::containsConcept` and `containsRelation`, `Model::getMetaPopulation`,
+`Relation::getSignature`; the regression project `stale-interface-access`.
+
 **The Dockerfile pins the PHP patch release, so that every release of the framework states which PHP it carries**
 OK-28 · geldig · 2026-10-21 · herkomst: Stef, 21 October 2026 (the PHP leak CVE-2026-109618 and CVE-2026-109619; "bouw met tag php-8.3.36"), v2.18.1
 

@@ -10,6 +10,26 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v3.4.1 (28 December 2026)
+
+* **A cleanup of the meta population keeps the access that the model defines (prototype#625).**
+  In v3.3.8, v3.3.9 and v3.4.0 the call `admin/installer/metapopulation/cleanup` removed every pair of `ifcRoles`,
+  `isPublic` and `isAPI`, also the pairs of the model, so that every interface answered 403 until an import of
+  `populations.json`. On the Artefactenkaart, a model with 180 interfaces, 188, 168 and 87 pairs went to 0.
+  The cleanup compares the database with the meta population of the model, and that population was empty:
+  the framework looked for the concepts and relations of `PrototypeContext` by label, where it knows them by name.
+  The meta population is now the part of `populations.json` in the namespace `PrototypeContext` (OK-45).
+  Three calls change with it:
+  * `admin/installer/metapopulation/install` imports the roles, the interfaces, their labels and their access.
+    It imported nothing, so an application needed an import of `populations.json` after it.
+  * `admin/installer?defaultPop=false` installs an application with its roles and access, without the population
+    of the script. On the test project it answered 500.
+  * `admin/utils/regenerate-all-atom-ids` skips the roles and the interfaces, as its code intends. It gave them
+    new atom ids, after which a session got 403 on the interface of its role.
+
+  An application that calls the cleanup, the install and an import of `populations.json` ends in the same state
+  as before. The test project `stale-interface-access` guards all of this.
+
 ## v3.4.0 (28 December 2026)
 
 * **The image is built with compiler v6.10.1** (`COMPILER_IMAGE=ampersandtarski/ampersand:v6.10.1`), up from v6.7.4.
