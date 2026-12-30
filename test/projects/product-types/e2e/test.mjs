@@ -43,11 +43,13 @@ async function api(path, opts = {}) {
   }
   return { status: resp.status, body, text };
 }
+/** Compares two texts, for a sort that does not depend on the default ordering. */
+const byText = (a, b) => String(a).localeCompare(String(b));
 const rows = async () => {
   const body = (await api('resource/SESSION/1/Shortages')).body;
   return Array.isArray(body) ? body : [];
 };
-const labels = async () => (await rows()).map((r) => r._label_).sort();
+const labels = async () => (await rows()).map((r) => r._label_).sort(byText);
 
 /**
  * Whether a response is a rolled-back transaction that reports the identity rule, and nothing else: the other rules are

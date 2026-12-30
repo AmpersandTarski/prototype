@@ -1212,18 +1212,7 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
         $setCol = ($inSrc ? $relTable->tgtCol() : $relTable->srcCol())->getName();
         $atomId = $inSrc ? $srcAtomId : $tgtAtomId;
         $value = $inSrc ? $tgtAtomId : $srcAtomId;
-        $same = ["o.\"{$setCol}\" = '{$value}'"];
-        foreach ($concept->getComponentRelations() as $component) {
-            foreach ($component->getMysqlTables() as $componentTable) {
-                if ($componentTable->getName() !== $table || $componentTable->inTableOf() === TableType::Binary) {
-                    continue;
-                }
-                $col = ($componentTable->inTableOf() === TableType::Src ? $componentTable->tgtCol() : $componentTable->srcCol())->getName();
-                if ($col !== $setCol) {
-                    $same[] = "o.\"{$col}\" = s.\"{$col}\"";
-                }
-            }
-        }
+        $same = ["o.\"{$setCol}\" = '{$value}'", ...$this->sameComponents($concept, $table, $setCol)];
         $result = $this->execute(
             "SELECT o.\"{$keyCol}\" AS \"other\" FROM \"{$table}\" o JOIN \"{$table}\" s ON s.\"{$keyCol}\" = '{$atomId}'"
             . " WHERE o.\"{$keyCol}\" <> '{$atomId}' AND " . implode(' AND ', $same) . " LOCK IN SHARE MODE"
@@ -1235,6 +1224,30 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
 
         $this->logger->info("The index {$e->indexName} refused a duplicate of {$other}; reported as a violation of {$rule}");
         $transaction->refuseWrite(new Violation($rule, $atomId, $other));
+    }
+
+    /**
+     * The conditions that the other atom o has the same components as the atom s, for each component
+     * of the product type in the given table, other than the column of the refused write.
+     *
+     * @return string[]
+     */
+    private function sameComponents(Concept $concept, string $table, string $setCol): array
+    {
+        $same = [];
+        foreach ($concept->getComponentRelations() as $component) {
+            foreach ($component->getMysqlTables() as $componentTable) {
+                $type = $componentTable->inTableOf();
+                if ($componentTable->getName() !== $table || $type === TableType::Binary) {
+                    continue;
+                }
+                $col = ($type === TableType::Src ? $componentTable->tgtCol() : $componentTable->srcCol())->getName();
+                if ($col !== $setCol) {
+                    $same[] = "o.\"{$col}\" = s.\"{$col}\"";
+                }
+            }
+        }
+        return $same;
     }
 
     /**

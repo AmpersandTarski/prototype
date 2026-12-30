@@ -107,11 +107,17 @@ const proxied = (subject, groups, name) =>
     'X-Auth-Request-Preferred-Username': name,
   });
 
+/** Compares two texts, for a sort that does not depend on the default ordering. */
+const byText = (a, b) => String(a).localeCompare(String(b));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const show = (x) => JSON.stringify(x);
 
 /** The atoms in a field of a row, sorted. */
-const ids = (field) => (Array.isArray(field) ? field : field ? [field] : []).map((x) => x._id_).sort();
+const asList = (field) => {
+  if (Array.isArray(field)) return field;
+  return field ? [field] : [];
+};
+const ids = (field) => asList(field).map((x) => x._id_).sort(byText);
 
 /** The roles that maintain the rule approved: Approver and Auditor say so, and Senior is ISA Approver. */
 const APPROVERS = ['Approver', 'Auditor', 'Senior'];
@@ -137,7 +143,7 @@ async function work(user, rule) {
 const place = (v) => ({ actors: v?.actors ?? null, roles: v?.roles ?? null });
 
 /** The requests in the rows of an interface whose rows are violations. */
-const requestsOf = (rows) => rows.map((row) => row.Request?._id_).sort();
+const requestsOf = (rows) => rows.map((row) => row.Request?._id_).sort(byText);
 
 /** A moment as PHP writes it with date(DATE_ISO8601), or as the database gives it back. */
 const isMoment = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/.test(s);
@@ -210,12 +216,12 @@ try {
     assert(w.length === 1 && same(place(w[0]), { actors: [], roles: APPROVERS }),
       `the request awaits approval and lies with the roles that maintain the rule (got ${show(w)})`);
     assert(!(await alice.signals()).some((m) => m.includes('awaits approval')), 'Alice, who cannot approve, does not see that work');
-    for (const [name, user] of [['Bob', bob], ['Carol', carol]]) {
+    for (const { name, user } of [{ name: 'Bob', user: bob }, { name: 'Carol', user: carol }]) {
       const messages = await user.signals();
       assert(messages.some((m) => m.includes(r1)) && messages.some((m) => m.includes('r0')),
         `${name}, an approver, sees what lies with the role (got ${show(messages)})`);
     }
-    assert(same(requestsOf(await bob.rows('Basket')), ['r0', r1].sort()), 'the interface on what lies with the role shows both requests');
+    assert(same(requestsOf(await bob.rows('Basket')), ['r0', r1].sort(byText)), 'the interface on what lies with the role shows both requests');
   }
 
   console.log('▶ Taking work and passing it on');
@@ -253,7 +259,7 @@ try {
     const shared = await carol.patch(`resource/SESSION/1/MyApprovals/${v1}`, [
       { op: 'add', path: 'Give_32_to', value: bobId }, { op: 'add', path: 'Give_32_to', value: samId }]);
     v = (await work(carol, 'approved')).find((x) => x.id === v1);
-    assert(committed(shared) && same(place(v), { actors: [bobId, carolId, samId].sort(), roles: [] }),
+    assert(committed(shared) && same(place(v), { actors: [bobId, carolId, samId].sort(byText), roles: [] }),
       `a violation may lie with several actors at once (got ${show(v)})`);
     const mine = await bob.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Take', value: true }]);
     v = (await work(bob, 'approved')).find((x) => x.id === v1);
@@ -264,7 +270,7 @@ try {
     v = (await work(bob, 'approved')).find((x) => x.id === v1);
     assert(committed(back) && same(place(v), { actors: [], roles: APPROVERS }),
       `Bob gives it back: a violation that lies with nobody lies with the roles of its rule again (got ${show(v)}, ${why(back)})`);
-    assert(same(requestsOf(await carol.rows('Basket')), ['r0', r1].sort()), 'where Carol sees it again');
+    assert(same(requestsOf(await carol.rows('Basket')), ['r0', r1].sort(byText)), 'where Carol sees it again');
 
     await bob.patch(`resource/SESSION/1/Basket/${v1}`, [{ op: 'replace', path: 'Take', value: true }]);
     const toRole = await bob.patch(`resource/SESSION/1/MyApprovals/${v1}`, [
@@ -272,7 +278,7 @@ try {
     v = (await work(bob, 'approved')).find((x) => x.id === v1);
     assert(committed(toRole) && same(place(v), { actors: [], roles: ['Approver'] }),
       `a user can also give work to one role through an interface on liesWith[Violation*PrototypeContext.Role] (got ${show(v)}, ${why(toRole)})`);
-    assert(same(requestsOf(await carol.rows('Basket')), ['r0', r1].sort()), 'where an approver sees it');
+    assert(same(requestsOf(await carol.rows('Basket')), ['r0', r1].sort(byText)), 'where an approver sees it');
   }
 
   console.log('▶ Roles that have the work of a rule without a statement of their own');
@@ -402,8 +408,8 @@ try {
     const [r3, r4, r5] = [await requestIn(north), await requestIn(south), await requestIn(west)];
 
     const w = await work(alice, 'checked');
-    const places = w.map((v) => `${v.actors.join(',')}|${v.roles.join(',')}`).sort();
-    assert(w.length === 3 && same(places, [`${frankId}|`, 'Checkers South|', '|Checker'].sort()),
+    const places = w.map((v) => `${v.actors.join(',')}|${v.roles.join(',')}`).sort(byText);
+    assert(w.length === 3 && same(places, [`${frankId}|`, 'Checkers South|', '|Checker'].sort(byText)),
       `the term after TO places a request with the checker of its region, else with the basket of its region, else it lies with the role (got ${show(w)})`);
     const sees = async (user) => {
       const messages = await user.signals();
