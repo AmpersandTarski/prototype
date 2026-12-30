@@ -220,6 +220,12 @@ class Transaction
         $doRun = true;
         $runCounter = 0;
 
+        // A transaction with a refused write rolls back, so its rules need no repair (OK-46)
+        if (!empty($this->refusedWrites)) {
+            $logger->info("ExecEngine skipped, because the database refused a write");
+            return $this;
+        }
+
         // Classifications across contexts are restored first, because they add atoms that rules depend on
         $this->restoreClassifications();
 
@@ -245,8 +251,8 @@ class Transaction
             }
             $this->requestedServiceIds = []; // Empty list of requested services
 
-            // If no rules fixed (i.e. no violations) in this loop: stop exec engine
-            if (empty($rulesFixed)) {
+            // If no rules fixed (i.e. no violations) in this loop, or a write was refused: stop exec engine
+            if (empty($rulesFixed) || !empty($this->refusedWrites)) {
                 $doRun = false;
             }
 
@@ -412,9 +418,11 @@ class Transaction
             return $this;
         }
 
-        // (Re)evaluate affected conjuncts
+        // (Re)evaluate affected conjuncts, unless a refused write makes the transaction roll back (OK-46)
         $deltaMode = $this->app->getSettings()->get('transactions.deltaConjunctMaintenance', 'off');
-        if ($deltaMode === 'off') {
+        if (!empty($this->refusedWrites)) {
+            $this->logger->info("Conjuncts not evaluated, because the database refused a write");
+        } elseif ($deltaMode === 'off') {
             foreach ($this->getAffectedConjuncts() as $conj) {
                 if ($this->isSkippableCleanConjunct($conj)) {
                     continue;
@@ -784,6 +792,15 @@ class Transaction
     public function checkInvariantRules(): bool
     {
         $this->logger->info("Checking invariant rules");
+
+        // A refused write leaves the database in a state that nobody asked for, so the other rules are
+        // not judged on it: the refusal is the one thing the user can change (OK-46).
+        if (!empty($this->refusedWrites)) {
+            foreach ($this->refusedWrites as $violation) {
+                $this->app->userLog()->invariant($violation);
+            }
+            return false;
+        }
         
         $affectedInvRules = array_filter($this->getAffectedRules(), function (Rule $rule) {
             return $rule->isInvariantRule();
@@ -793,10 +810,6 @@ class Transaction
         foreach (RuleEngine::getViolations($affectedInvRules) as $violation) {
             $rulesHold = false; // set to false if there is one or more violation
             $this->app->userLog()->invariant($violation); // notify user of broken invariant rules
-        }
-        foreach ($this->refusedWrites as $violation) {
-            $rulesHold = false;
-            $this->app->userLog()->invariant($violation);
         }
 
         return $rulesHold;

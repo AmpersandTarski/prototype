@@ -1635,13 +1635,15 @@ Overwegingen:
    states that in the rule itself, as a term over `"_SESSION";sessionActor`, so the violations of such a
    rule differ per session.
 2. The cache keeps the violations of a conjunct under the name of the conjunct, for all sessions. With
-   `Conjunct::dependsOnSession` answering false, five checks of the spec of `test/projects/actors` fail:
+   `Conjunct::dependsOnSession` answering false, five checks of the spec of `test/projects/actors` failed
+   with the rules of Ampersand 6.7:
    a colleague sees the work that lies with someone else.
 3. The cost is a query per such conjunct per read of `app/notifications`. In `test/projects/actors`, with
    four process rules and about ten requests, that read takes 20 ms with and without this choice (median
    of 40 reads). The cost grows with the population of the rule, where a cached conjunct costs a lookup:
    with 4,005 open violations the read takes 70 ms, against 24 ms for the same script without actors
-   (`memorybank/actors-transaction-time/results.md`).
+   (`memorybank/actors-transaction-time/results.md`). These figures are of the rules of Ampersand 6.7; the rules of
+   7.0.0 are not measured yet (point 6 of prototype#632).
 4. A script that already had a rule over `"_SESSION"` gets the violations of the session that asks,
    where it used to get those of the session that filled the cache.
 5. Rejected: a cache per session. Every transaction that touches the rule would empty the entry of every
@@ -1704,8 +1706,9 @@ OK-46 · geldig · 2026-12-30 · herkomst: prototype#631, Ampersand 7.0.0 (produ
 When MariaDB refuses a write with error 1062 on the index `identity_<table>` that the compiler puts over the
 components of a product type, the write is not in the database, and the transaction holds a violation of the
 identity rule that `concepts.json` names in the field `identityRule` of the product type. The violation is the
-pair of the atom that the write was about and the atom that already has the same components. The transaction
-reports that violation as it reports a broken invariant, and rolls back, also with
+pair of the atom that the write was about and the atom that already has the same components. From then on the
+ExecEngine repairs nothing and no conjunct is evaluated in that transaction. The transaction reports the refused
+writes, and nothing else, as it reports a broken invariant, and rolls back, also with
 `transactions.ignoreInvariantViolations` and in a transaction that defers its conjuncts.
 
 Overwegingen:
@@ -1720,12 +1723,20 @@ Overwegingen:
    follows from it.
 3. The database cannot hold the refused row, so committing the rest of the transaction would store something
    else than what was asked. That is why a refused write rolls back even where a broken invariant may commit.
-4. The other atom follows from a query on the table of the product type, over the columns of the components.
+4. The other rules are not judged on a state without the refused write. Judged on it, a new shortage without its
+   product also violated `TOT` of `product`, and the user read two messages for one mistake.
+5. The other atom follows from a query on the table of the product type, over the columns of the components.
    Without an identity rule, without an open transaction, or without such an atom, the refusal stays the error
    of the database, so a defect elsewhere does not hide behind the message of a rule.
-5. Rejected: finding the identity rule by its source concept and a prefix of its name. A script may declare a
+6. That query is a locking read (`LOCK IN SHARE MODE`). Under REPEATABLE READ a plain read sees the snapshot of
+   the first read of the transaction, so it misses the row that a transaction running at the same time committed
+   after it, and the duplicate would end as the error of the database. The spec of `test/projects/product-types`
+   sends six requests for one pair at once and gets one commit and five reports; it passes without the lock as
+   well, because those transactions read nothing before the refused write, so it does not show the case the lock
+   is for.
+7. Rejected: finding the identity rule by its source concept and a prefix of its name. A script may declare a
    second `IDENT` on the same concept, so that link is not unique; the compiler gives it in `identityRule`.
-6. Rejected: an error of the API with the message of the rule. The frontend then shows a fault, where a
+8. Rejected: an error of the API with the message of the rule. The frontend then shows a fault, where a
    rolled-back transaction with an invariant shows the user what to change.
 
 Impact op de specificatie: none. A product type, `CONCEPT Shortage (order : Order, product : Product)`, gives

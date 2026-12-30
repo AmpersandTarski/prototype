@@ -16,7 +16,7 @@ POPULATION product[Shortage*Product]  CONTAINS [ ("s1", "bolts") ; ("s2", "nuts"
 POPULATION handler[Shortage*Employee] CONTAINS [ ("s1", "Anna") ]
 
 RELATION misses[Order*Product]
-POPULATION misses[Order*Product] CONTAINS [ ("o1", "bolts") ; ("o1", "nuts") ; ("o1", "washers") ; ("o2", "bolts") ]
+POPULATION misses[Order*Product] CONTAINS [ ("o1", "bolts") ; ("o1", "nuts") ; ("o1", "washers") ; ("o2", "bolts") ; ("o2", "nuts") ]
 RULE shortageIsMissing : order~;product |- misses
 MEANING "The product of a shortage is a product that its order misses."
 

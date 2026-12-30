@@ -13,7 +13,8 @@ Additional labels for pre-release and build metadata are available as extensions
 ## v4.0.0 (30 December 2026)
 
 This release bundles Ampersand 7.0.0. A script without product types and without actors compiles and runs as
-with v3.4.1; all 35 test projects that do not use actors pass with the new compiler.
+with v3.4.1. Of the 36 test projects, 26 pass with the new compiler, `actors` and `product-types` among them;
+`ifc45` stays a known red (#415), and 9 have no spec.
 
 * **Product types (prototype#631, OK-46).** A script can declare `CONCEPT Shortage (order : Order, product : Product)`.
   The compiler puts a unique index over the components in the database, so the database refuses a second row with
@@ -30,9 +31,10 @@ with v3.4.1; all 35 test projects that do not use actors pass with the new compi
   that names the work basket of a rule needs to name what lies with the role instead, such as
   `"_SESSION";PrototypeContext.sessionActiveRoles;liesWith[Violation*PrototypeContext.Role]~;I[VIOL_approved]`.
   The test project `actors` is rewritten in that language.
-* **A name with `_AND` is refused by the compiler.** The ExecEngine splits an atom at `_AND`, and since 7.0.0 a name
-  may contain an underscore. With `core.concept.prefixAtomIdWithConceptName` on, an atom of a concept such as
-  `VIOL_ANDgate` would be split, so the compiler refuses such a name.
+* **A concept with `_AND` in its name is refused by the compiler.** The ExecEngine splits an atom at `_AND`, and since
+  7.0.0 a name may contain an underscore. With `core.concept.prefixAtomIdWithConceptName` on, an atom of a concept such
+  as `VIOL_ANDgate`, the violation type of a rule `ANDgate` in a script with actors, would be split, so the compiler
+  refuses the concept and asks for a rule name that does not start with AND. prototype#633 is about removing the split.
 
 ## v3.4.1 (28 December 2026)
 

@@ -1226,7 +1226,7 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
         }
         $result = $this->execute(
             "SELECT o.\"{$keyCol}\" AS \"other\" FROM \"{$table}\" o JOIN \"{$table}\" s ON s.\"{$keyCol}\" = '{$atomId}'"
-            . " WHERE o.\"{$keyCol}\" <> '{$atomId}' AND " . implode(' AND ', $same)
+            . " WHERE o.\"{$keyCol}\" <> '{$atomId}' AND " . implode(' AND ', $same) . " LOCK IN SHARE MODE"
         );
         $other = is_array($result) ? ($result[0]['other'] ?? null) : null;
         if (is_null($other)) {
