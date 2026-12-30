@@ -37,7 +37,7 @@ use Throwable;
  * (ExecEngine, SYSTEM) or the wildcard Any. The header is believed because the proxy is the only
  * way in; `session.door.trustedProxies` narrows that further to the addresses of the proxy.
  *
- * The door also tells which actor the visitor is, for a script that uses the concept ACTOR (OK-41):
+ * The door also tells which actor the visitor is, for a script that uses the concept Actor (OK-41):
  * the claim `sub` of a bearer token, or otherwise the header named by `session.door.userHeader`.
  * The application derives an atom from that subject and does not store the subject itself. A request
  * that presents no subject has no actor, and its session is anonymous.
@@ -160,7 +160,7 @@ final class Door
     }
 
     /**
-     * The atom of ACTOR that stands for a subject: the same atom at every visit, and not the subject itself.
+     * The atom of Actor that stands for a subject: the same atom at every visit, and not the subject itself.
      */
     public static function actorId(string $subject): string
     {

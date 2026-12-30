@@ -1,9 +1,9 @@
 CONTEXT Actors IN ENGLISH
 
--- Script for actors and work baskets (Ampersand#1802, OK-41 and OK-42).
+-- Script for actors and the violations that lie with them (Ampersand#1802, OK-41 and OK-42, in the language of Ampersand 7.0.0).
 -- Employees request purchases and an approver approves each request.
--- Every violation of a process rule lies with one actor: the user who caused it,
--- a colleague who was given the work, or the work basket of the rule.
+-- A violation of a process rule lies with the roles that maintain the rule, unless a statement SIGNAL places it with actors;
+-- a user who takes it reserves it, and it lies with that user only.
 
 REPRESENT Amount TYPE INTEGER
 REPRESENT Name, Email TYPE ALPHANUMERIC
@@ -14,12 +14,12 @@ RELATION region[Request*Region] [UNI]
 RELATION isChecked[Request*Request] [PROP]
 
 -- The application records who made a request and who approved it.
-RELATION requestedBy[Request*ACTOR] [UNI] RECORDS I[Request]
-RELATION approvedBy[Request*ACTOR] [UNI] RECORDS isApproved
+RELATION requestedBy[Request*Actor] [UNI] RECORDS I[Request]
+RELATION approvedBy[Request*Actor] [UNI] RECORDS isApproved
 
 -- What the application takes from the token of a user, through the API ActorClaims.
-RELATION actorName[ACTOR*Name] [UNI]
-RELATION actorEmail[ACTOR*Email] [UNI]
+RELATION actorName[Actor*Name] [UNI]
+RELATION actorEmail[Actor*Email] [UNI]
 
 RULE hasAmount : I[Request] |- amount;amount~
 MEANING "Every purchase request has an amount."
@@ -30,32 +30,42 @@ RULE approved : I[Request] |- isApproved
 MEANING "Every purchase request is approved."
 VIOLATION (TXT "Request ", SRC I, TXT " awaits approval.")
 ROLE Approver MAINTAINS approved
--- A role that only maintains a rule, and that no interface names, sees the work of the rule.
+-- A role that only maintains a rule, and that no interface names, has the violations of the rule.
 ROLE Auditor MAINTAINS approved
--- A senior approver is an approver, so approval work can lie with one.
+-- A senior approver is an approver, so the violations of approved lie with a senior approver too.
 ROLE Senior ISA Approver
 
 RULE fourEyes : approvedBy /\ requestedBy |- -V
 MEANING "Nobody approves their own purchase request."
 
+-- An approver may withdraw an approval in the same request in which it is given. The ExecEngine then removes the approval,
+-- so the violation of approved is resolved and returns within one transaction.
+RELATION withdraw[Request*Request] [PROP]
+ROLE ExecEngine MAINTAINS withdrawApproval
+RULE withdrawApproval : withdraw |- -V
+MEANING "A withdrawal is carried out at once."
+VIOLATION ( TXT "{EX} DelPair;isApproved;Request;", SRC I, TXT ";Request;", TGT I
+          , TXT "{EX} DelPair;withdraw;Request;", SRC I, TXT ";Request;", TGT I )
+
 -- Work with an obvious place to go: a request of a region is checked by the checker of that region,
--- or lies in the basket of that region, from which the checkers draw who are members of it.
-RELATION checker[Region*ACTOR] [UNI]
-RELATION regionBasket[Region*ACTOR] [UNI]
-POPULATION ACTOR CONTAINS [ "Checkers South" ]
+-- or lies with the basket of that region, from which the checkers draw who are members of it.
+RELATION checker[Region*Actor] [UNI]
+RELATION regionBasket[Region*Actor] [UNI]
+POPULATION Actor CONTAINS [ "Checkers South" ]
 RULE checked : I[Request] /\ region;region~ |- isChecked
 MEANING "Every purchase request of a region is checked."
 VIOLATION (TXT "Request ", SRC I, TXT " awaits a check.")
-ROLE Checker MAINTAINS checked TO src;region;(checker \/ regionBasket)
+ROLE Checker MAINTAINS checked
+SIGNAL checked TO SRC;region;(checker \/ regionBasket)
 
--- Work that never lies with the person who asked for it. Without the term after TO a new violation
--- would lie with its causer, so a reviewer could not make a request: the term sends it to the basket.
+-- Work that never lies with the person who asked for it. A violation lies with the roles of its rule,
+-- so a reviewer can make a request, and the invariant keeps the reviewer from taking its review.
 RELATION isReviewed[Request*Request] [PROP]
 RULE reviewed : I[Request] |- isReviewed
 MEANING "Every purchase request is reviewed."
 VIOLATION (TXT "Request ", SRC I, TXT " awaits a review.")
-ROLE Reviewer MAINTAINS reviewed TO V[VIOLATION OF reviewed*ACTOR];"reviewed"
-RULE notWithRequester : I[VIOLATION OF reviewed];liesWith /\ src;requestedBy |- -V
+ROLE Reviewer MAINTAINS reviewed
+RULE notWithRequester : I[VIOL_reviewed];liesWith[Violation*Actor] /\ SRC;requestedBy |- -V
 MEANING "A request that awaits a review never lies with the person who made it."
 
 -- r0 is in the initial population: nobody caused its violations.
@@ -63,7 +73,7 @@ POPULATION amount CONTAINS [ ("r0", 10) ]
 
 ENDCONTEXT
 
-API ActorClaims ON Actors : I[ACTOR] BOX
+API ActorClaims ON Actors : I[Actor] BOX
   [ "preferred_username" : actorName
   , "email"              : actorEmail
   ]
@@ -86,22 +96,27 @@ INTERFACE NewRequest ON Actors FOR Employee : "_SESSION";V[SESSION*Request] CRud
 INTERFACE Approve ON Actors FOR Approver : "_SESSION";V[SESSION*Request] cRud BOX <TABLE>
   [ "Request"     : I          cRud
   , "Approved"    : isApproved cRUd
+  , "Withdraw"    : withdraw   cRUd
   , "Approved by" : approvedBy cRud
   ]
 
+-- The approvals that lie with the actor of the session.
 INTERFACE MyApprovals ON Actors FOR Approver :
-  "_SESSION";sessionActor;liesWith~;I[VIOLATION OF approved] cRud BOX <TABLE>
-  [ "Request" : src      cRud
-  , "Causer"  : causer   cRud
-  , "Give to" : liesWith cRUd
+  "_SESSION";sessionActor;liesWith[Violation*Actor]~;I[VIOL_approved] cRud BOX <TABLE>
+  [ "Request" : SRC                                    cRud
+  , "Causer"  : causer                                 cRud
+  , "Take"    : take                                   cRUd
+  , "Give to" : liesWith[Violation*Actor]              cRUd
+  , "Roles"   : liesWith[Violation*PrototypeContext.Role] cRUd
   ]
 
+-- The approvals that lie with a role of the session.
 INTERFACE Basket ON Actors FOR Approver :
-  "_SESSION";V[SESSION*ACTOR];"approved";liesWith~;I[VIOLATION OF approved] cRud BOX <TABLE>
-  [ "Request" : src      cRud
-  , "Causer"  : causer   cRud
-  , "Take"    : take     cRUd
-  , "Give to" : liesWith cRUd
+  "_SESSION";PrototypeContext.sessionActiveRoles;liesWith[Violation*PrototypeContext.Role]~;I[VIOL_approved] cRud BOX <TABLE>
+  [ "Request" : SRC                       cRud
+  , "Causer"  : causer                    cRud
+  , "Take"    : take                      cRUd
+  , "Give to" : liesWith[Violation*Actor] cRUd
   ]
 
 INTERFACE Checks ON Actors FOR Checker :
@@ -116,15 +131,18 @@ INTERFACE Regions ON Actors FOR Checker : "_SESSION";V[SESSION*Region] CRud BOX 
   , "Basket"  : regionBasket cRUd
   ]
 
--- Every violation with the place where it lies, for the spec to read as any role.
 INTERFACE ReviewBasket ON Actors FOR Reviewer :
-  "_SESSION";V[SESSION*ACTOR];"reviewed";liesWith~;I[VIOLATION OF reviewed] cRud BOX <TABLE>
-  [ "Request" : src  cRud
+  "_SESSION";PrototypeContext.sessionActiveRoles;liesWith[Violation*PrototypeContext.Role]~;I[VIOL_reviewed] cRud BOX <TABLE>
+  [ "Request" : SRC  cRud
   , "Take"    : take cRUd
   ]
 
-INTERFACE AllWork ON Actors FOR Employee, Approver, Checker, Reviewer : "_SESSION";V[SESSION*VIOLATION] cRud BOX <TABLE>
-  [ "Violation" : I        cRud
-  , "Lies with" : liesWith cRud
-  , "Causer"    : causer   cRud
+-- Every violation with the places where it lies, for the spec to read as any role.
+INTERFACE AllWork ON Actors FOR Employee, Approver, Checker, Reviewer : "_SESSION";V[SESSION*Violation] cRud BOX <TABLE>
+  [ "Violation"  : I                                         cRud
+  , "Lies with"  : liesWith[Violation*Actor]                 cRud
+  , "Roles"      : liesWith[Violation*PrototypeContext.Role] cRud
+  , "Causer"     : causer                                    cRud
+  , "Arose"      : arose                                     cRud
+  , "Taken"      : take                                      cRud
   ]

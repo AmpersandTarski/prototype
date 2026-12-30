@@ -17,6 +17,7 @@ use Ampersand\Rule\Conjunct;
 use Ampersand\Rule\RuleEngine;
 use Ampersand\Rule\ExecEngine;
 use Ampersand\Rule\Rule;
+use Ampersand\Rule\Violation;
 use Ampersand\AmpersandApp;
 use Ampersand\Event\TransactionEvent;
 use Ampersand\Exception\FatalException;
@@ -88,6 +89,15 @@ class Transaction
      * into O(n). See DesignChoices OK-07.
      */
     private bool $conjunctsDeferred = false;
+
+    /**
+     * The writes that the database refused because they break the identity of a product type
+     * (prototype#631), as violations of its identity rule. The database cannot hold such a write,
+     * so a transaction with one never commits.
+     *
+     * @var \Ampersand\Rule\Violation[]
+     */
+    private array $refusedWrites = [];
     
     /**
      * Specifies if the transaction is committed or rolled back
@@ -210,6 +220,12 @@ class Transaction
         $doRun = true;
         $runCounter = 0;
 
+        // A transaction with a refused write rolls back, so its rules need no repair (OK-46)
+        if (!empty($this->refusedWrites)) {
+            $logger->info("ExecEngine skipped, because the database refused a write");
+            return $this;
+        }
+
         // Classifications across contexts are restored first, because they add atoms that rules depend on
         $this->restoreClassifications();
 
@@ -235,8 +251,8 @@ class Transaction
             }
             $this->requestedServiceIds = []; // Empty list of requested services
 
-            // If no rules fixed (i.e. no violations) in this loop: stop exec engine
-            if (empty($rulesFixed)) {
+            // If no rules fixed (i.e. no violations) in this loop, or a write was refused: stop exec engine
+            if (empty($rulesFixed) || !empty($this->refusedWrites)) {
                 $doRun = false;
             }
 
@@ -393,7 +409,7 @@ class Transaction
         // invariants now. Validation is deferred to a single later pass over the whole result
         // (e.g. GET /admin/ruleengine/evaluate/all). This keeps a record-by-record import at
         // O(n) instead of O(n²). A dry run never defers (it exists to check invariants).
-        if ($deferConjuncts && !$dryRun) {
+        if ($deferConjuncts && !$dryRun && empty($this->refusedWrites)) {
             $this->conjunctsDeferred = true;
             $this->invariantRulesHold = null; // not checked in this transaction
             $this->logger->info("Commit transaction {$this->id} with deferred conjunct evaluation");
@@ -402,9 +418,11 @@ class Transaction
             return $this;
         }
 
-        // (Re)evaluate affected conjuncts
+        // (Re)evaluate affected conjuncts, unless a refused write makes the transaction roll back (OK-46)
         $deltaMode = $this->app->getSettings()->get('transactions.deltaConjunctMaintenance', 'off');
-        if ($deltaMode === 'off') {
+        if (!empty($this->refusedWrites)) {
+            $this->logger->info("Conjuncts not evaluated, because the database refused a write");
+        } elseif ($deltaMode === 'off') {
             foreach ($this->getAffectedConjuncts() as $conj) {
                 if ($this->isSkippableCleanConjunct($conj)) {
                     continue;
@@ -426,7 +444,7 @@ class Transaction
             if ($this->invariantRulesHold) {
                 $this->logger->info("Commit transaction: {$this->id}");
                 $this->commit();
-            } elseif (!$this->invariantRulesHold && ($this->app->getSettings()->get('transactions.ignoreInvariantViolations') || $ignoreInvariantViolations)) {
+            } elseif (empty($this->refusedWrites) && ($this->app->getSettings()->get('transactions.ignoreInvariantViolations') || $ignoreInvariantViolations)) {
                 $this->logger->warning("Commit transaction {$this->id} with invariant violations");
                 $this->commit();
             } else {
@@ -774,6 +792,15 @@ class Transaction
     public function checkInvariantRules(): bool
     {
         $this->logger->info("Checking invariant rules");
+
+        // A refused write leaves the database in a state that nobody asked for, so the other rules are
+        // not judged on it: the refusal is the one thing the user can change (OK-46).
+        if (!empty($this->refusedWrites)) {
+            foreach ($this->refusedWrites as $violation) {
+                $this->app->userLog()->invariant($violation);
+            }
+            return false;
+        }
         
         $affectedInvRules = array_filter($this->getAffectedRules(), function (Rule $rule) {
             return $rule->isInvariantRule();
@@ -788,6 +815,14 @@ class Transaction
         return $rulesHold;
     }
     
+    /**
+     * Report a write that the database refused, as a violation of the identity rule it breaks (prototype#631)
+     */
+    public function refuseWrite(Violation $violation): void
+    {
+        $this->refusedWrites[] = $violation;
+    }
+
     public function invariantRulesHold(): ?bool
     {
         return $this->invariantRulesHold;

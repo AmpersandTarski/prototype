@@ -178,10 +178,10 @@ class Session
     }
 
     /**
-     * Link this session to the actor of its visitor, for a script that uses the concept ACTOR (OK-41).
+     * Link this session to the actor of its visitor, for a script that uses the concept Actor (OK-41).
      *
-     * The compiler adds `sessionActor[SESSION*ACTOR]` and the relations that say who is a user and
-     * which roles a user may take to a script that names ACTOR or VIOLATION (Ampersand#1802). A
+     * The compiler adds `sessionActor[SESSION*Actor]` and the relations that say who is a user and
+     * which roles a user may take to a script that names Actor or Violation (Ampersand#1802). A
      * script without them has no actors, and this function does nothing.
      *
      * The atom of the actor is derived from the subject of the visitor, so every visit of the same
@@ -253,7 +253,7 @@ class Session
     /**
      * Import the claims of a visitor through the API `ActorClaims`, if the script has one (OK-41).
      *
-     * The API has `I[ACTOR]` as its term. Each field whose label is the name of a claim gets the
+     * The API has `I[Actor]` as its term. Each field whose label is the name of a claim gets the
      * values of that claim; a field of a claim that the visitor does not present is emptied.
      *
      * @param array<string, string[]> $claims
@@ -266,7 +266,7 @@ class Session
         }
         $ifc = $model->getInterface(ProtoContext::IFC_ACTOR_CLAIMS);
         if ($ifc->getSrcConcept()->name !== ProtoContext::CPT_ACTOR) {
-            $this->logger->warning("Door: the API ActorClaims does not start at ACTOR; no claims imported");
+            $this->logger->warning("Door: the API ActorClaims does not start at Actor; no claims imported");
             return;
         }
         foreach ($ifc->getIfcObject()->getSubinterfaces() as $field) {
