@@ -1,5 +1,5 @@
 /**
- * Regression test for actors and work baskets (Ampersand#1802, OK-41 and OK-42).
+ * Regression test for actors and the places of violations (Ampersand#1802, OK-41 and OK-42, Ampersand 7.0.0).
  *
  * Run: test/run-regression.sh actors
  *
@@ -110,24 +110,47 @@ const proxied = (subject, groups, name) =>
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const show = (x) => JSON.stringify(x);
 
-/** Every violation atom with the request it is about, where it lies and who caused it. */
+/** The atoms in a field of a row, sorted. */
+const ids = (field) => (Array.isArray(field) ? field : field ? [field] : []).map((x) => x._id_).sort();
+
+/** The roles that maintain the rule approved: Approver and Auditor say so, and Senior is ISA Approver. */
+const APPROVERS = ['Approver', 'Auditor', 'Senior'];
+
+/** Every violation of a rule, with the actors and the roles it lies with, who caused it, when it arose and whether it is taken. */
 async function work(user, rule) {
   const out = [];
   for (const row of await user.rows('AllWork')) {
-    if (!row._id_.startsWith(`VIOLATION.${rule}_`)) continue;
-    out.push({ id: row._id_, liesWith: row.Lies_32_with?._id_ ?? null, causer: row.Causer?._id_ ?? null });
+    if (!row._id_.startsWith(`VIOL_${rule}_`)) continue;
+    out.push({
+      id: row._id_,
+      actors: ids(row.Lies_32_with),
+      roles: ids(row.Roles),
+      causer: row.Causer?._id_ ?? null,
+      arose: row.Arose ?? null,
+      taken: row.Taken === true,
+    });
   }
   return out;
 }
 
+/** The place of a violation: the actors it lies with, then the roles. */
+const place = (v) => ({ actors: v?.actors ?? null, roles: v?.roles ?? null });
+
 /** The requests in the rows of an interface whose rows are violations. */
 const requestsOf = (rows) => rows.map((row) => row.Request?._id_).sort();
+
+/** A moment as PHP writes it with date(DATE_ISO8601), or as the database gives it back. */
+const isMoment = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/.test(s);
+
+const committed = (resp) => resp.body?.isCommitted === true;
+const why = (resp) => show(resp.body?.notifications?.invariants ?? resp.text.slice(0, 300));
 
 try {
   const alice = proxied('alice', 'Employee', 'Alice');
   const erin = proxied('erin', 'Employee', 'Erin');
   const bob = proxied('bob', 'Approver', 'Bob');
   const carol = proxied('carol', 'Approver', 'Carol');
+  const sam = proxied('sam', 'Senior', 'Sam');
 
   console.log('▶ Who the session is');
   {
@@ -148,81 +171,108 @@ try {
     const stranger = proxied('mallory', 'Hacker', 'Mallory');
     assert((await stranger.actor()) === null, 'a visitor without a role of the script has no actor');
   }
-  const [aliceId, bobId, carolId] = [await alice.actor(), await bob.actor(), await carol.actor()];
+  const [aliceId, bobId, carolId, samId] = [await alice.actor(), await bob.actor(), await carol.actor(), await sam.actor()];
 
   console.log('▶ Work from the initial population');
   {
     const w = await work(alice, 'approved');
-    assert(w.length === 1 && w[0].liesWith === 'approved' && w[0].causer === null,
-      `the request of the initial population lies in the basket of the rule and has no causer (got ${show(w)})`);
+    assert(w.length === 1 && same(place(w[0]), { actors: [], roles: APPROVERS }) && w[0].causer === null,
+      `the request of the initial population lies with the roles that maintain the rule and has no causer (got ${show(w)})`);
+    assert(isMoment(w[0]?.arose), `and the moment at which it arose (got ${show(w[0]?.arose)})`);
   }
 
-  console.log('▶ Your own work');
+  console.log('▶ Work that lies with a role');
   const created = await alice.post('resource/SESSION/1/NewRequest');
   const r1 = created.body?.content?._id_;
   {
-    assert(created.body?.isCommitted === true && typeof r1 === 'string', `Alice makes a request (got ${created.status})`);
+    assert(committed(created) && typeof r1 === 'string', `Alice makes a request (got ${created.status})`);
     const row = (await alice.rows('NewRequest')).find((r) => r._id_ === r1);
     assert(row?.Requested_32_by?._id_ === aliceId, `the application records that Alice made it (got ${show(row?.Requested_32_by)})`);
 
     const w = await work(alice, 'hasAmount');
-    assert(w.length === 1 && w[0].liesWith === aliceId && w[0].causer === aliceId,
-      `the request without an amount lies with Alice, who caused it (got ${show(w)})`);
+    assert(w.length === 1 && same(place(w[0]), { actors: [], roles: ['Employee'] }) && w[0].causer === aliceId,
+      `the request without an amount lies with the role Employee, and Alice caused it (got ${show(w)})`);
+    assert(isMoment(w[0]?.arose), `the violation knows when it arose (got ${show(w[0]?.arose)})`);
     assert((await alice.signals()).some((m) => m.includes(r1) && m.includes('no amount')), 'Alice sees it');
-    assert(!(await erin.signals()).some((m) => m.includes(r1)), 'her colleague Erin, with the same role, does not');
-    assert(!(await bob.signals()).some((m) => m.includes('no amount')), 'and an approver does not either');
+    assert((await erin.signals()).some((m) => m.includes(r1) && m.includes('no amount')), 'and so does her colleague Erin, who has the same role');
+    assert(!(await bob.signals()).some((m) => m.includes('no amount')), 'an approver does not');
 
     const patched = await alice.patch(`resource/SESSION/1/NewRequest/${r1}`, [{ op: 'replace', path: 'Amount', value: 25 }]);
-    assert(patched.body?.isCommitted === true, 'Alice fills in the amount');
+    assert(committed(patched), 'Alice fills in the amount');
     assert(same(await work(alice, 'hasAmount'), []), 'and the violation is gone, with its atom');
   }
 
-  console.log('▶ Work for someone else: the basket');
+  console.log('▶ Work for someone else');
   let v1;
   {
     const w = (await work(alice, 'approved')).filter((v) => v.causer === aliceId);
     v1 = w[0]?.id;
-    assert(w.length === 1 && w[0].liesWith === 'approved',
-      `the request awaits approval in the basket, because Alice cannot approve (got ${show(w)})`);
-    assert(!(await alice.signals()).some((m) => m.includes('awaits approval')), 'Alice does not see that work');
+    assert(w.length === 1 && same(place(w[0]), { actors: [], roles: APPROVERS }),
+      `the request awaits approval and lies with the roles that maintain the rule (got ${show(w)})`);
+    assert(!(await alice.signals()).some((m) => m.includes('awaits approval')), 'Alice, who cannot approve, does not see that work');
     for (const [name, user] of [['Bob', bob], ['Carol', carol]]) {
       const messages = await user.signals();
       assert(messages.some((m) => m.includes(r1)) && messages.some((m) => m.includes('r0')),
-        `${name}, an approver, sees what lies in the basket (got ${show(messages)})`);
+        `${name}, an approver, sees what lies with the role (got ${show(messages)})`);
     }
-    assert(same(requestsOf(await bob.rows('Basket')), ['r0', r1].sort()), 'the interface on the basket shows both requests');
+    assert(same(requestsOf(await bob.rows('Basket')), ['r0', r1].sort()), 'the interface on what lies with the role shows both requests');
   }
 
   console.log('▶ Taking work and passing it on');
   {
     const taken = await bob.patch(`resource/SESSION/1/Basket/${v1}`, [{ op: 'replace', path: 'Take', value: true }]);
-    assert(taken.body?.isCommitted === true, `Bob takes the request (got ${show(taken.body?.notifications?.invariants ?? taken.text.slice(0, 200))})`);
-    assert(same(requestsOf(await bob.rows('MyApprovals')), [r1]), 'it lies with Bob');
-    assert(same(requestsOf(await carol.rows('Basket')), ['r0']), 'and has left the basket');
+    assert(committed(taken), `Bob takes the request (got ${why(taken)})`);
+    let v = (await work(bob, 'approved')).find((x) => x.id === v1);
+    assert(same(place(v), { actors: [bobId], roles: [] }) && v?.taken === false,
+      `it lies with Bob only, with no role, and is no longer marked as taken (got ${show(v)})`);
+    assert(same(requestsOf(await bob.rows('MyApprovals')), [r1]), 'Bob finds it among his own work');
+    assert(same(requestsOf(await carol.rows('Basket')), ['r0']), 'and it has left the role');
     assert((await bob.signals()).some((m) => m.includes(r1)), 'Bob sees it');
     const carolSees = await carol.signals();
     assert(!carolSees.some((m) => m.includes(r1)) && carolSees.some((m) => m.includes('r0')),
       `Carol no longer does, and still sees the other request (got ${show(carolSees)})`);
 
     const drawn = await carol.patch(`resource/SESSION/1/Me/${carolId}`, [{ op: 'add', path: 'Draws_32_from', value: bobId }]);
-    assert(drawn.body?.isCommitted === true, `Carol stands in for Bob (got ${show(drawn.body?.notifications?.invariants ?? drawn.text.slice(0, 200))})`);
+    assert(committed(drawn), `Carol stands in for Bob (got ${why(drawn)})`);
     assert((await carol.signals()).some((m) => m.includes(r1)), 'and sees what lies with Bob, which has not moved');
     assert(same(requestsOf(await bob.rows('MyApprovals')), [r1]), 'it still lies with Bob');
     await carol.patch(`resource/SESSION/1/Me/${carolId}`, [{ op: 'remove', path: `Draws_32_from/${bobId}` }]);
     assert(!(await carol.signals()).some((m) => m.includes(r1)), 'until she no longer stands in');
 
-    const given = await bob.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: carolId }]);
-    assert(given.body?.isCommitted === true, `Bob gives it to Carol (got ${show(given.body?.notifications?.invariants ?? given.text.slice(0, 200))})`);
+    const given = await bob.patch(`resource/SESSION/1/MyApprovals/${v1}`, [
+      { op: 'add', path: 'Give_32_to', value: carolId }, { op: 'remove', path: `Give_32_to/${bobId}` }]);
+    assert(committed(given), `Bob gives it to Carol (got ${why(given)})`);
     assert(same(requestsOf(await carol.rows('MyApprovals')), [r1]), 'it lies with Carol');
     assert(same(requestsOf(await bob.rows('MyApprovals')), []), 'and no longer with Bob');
 
-    const refused = await carol.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: aliceId }]);
+    const refused = await carol.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'add', path: 'Give_32_to', value: aliceId }]);
     assert(refused.body?.isCommitted === false, 'Carol cannot give it to Alice, who is not an approver');
-    assert(same(requestsOf(await carol.rows('MyApprovals')), [r1]), 'so it stays with Carol');
+    v = (await work(carol, 'approved')).find((x) => x.id === v1);
+    assert(same(place(v), { actors: [carolId], roles: [] }), `so it stays with Carol (got ${show(v)})`);
 
-    const back = await carol.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: 'approved' }]);
-    assert(back.body?.isCommitted === true, 'Carol puts it back in the basket');
-    assert(same(requestsOf(await bob.rows('Basket')), ['r0', r1].sort()), 'where Bob sees it again');
+    const shared = await carol.patch(`resource/SESSION/1/MyApprovals/${v1}`, [
+      { op: 'add', path: 'Give_32_to', value: bobId }, { op: 'add', path: 'Give_32_to', value: samId }]);
+    v = (await work(carol, 'approved')).find((x) => x.id === v1);
+    assert(committed(shared) && same(place(v), { actors: [bobId, carolId, samId].sort(), roles: [] }),
+      `a violation may lie with several actors at once (got ${show(v)})`);
+    const mine = await bob.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Take', value: true }]);
+    v = (await work(bob, 'approved')).find((x) => x.id === v1);
+    assert(committed(mine) && same(place(v), { actors: [bobId], roles: [] }),
+      `and a user who takes it removes all other actors in one repair (got ${show(v)}, ${why(mine)})`);
+
+    const back = await bob.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'remove', path: `Give_32_to/${bobId}` }]);
+    v = (await work(bob, 'approved')).find((x) => x.id === v1);
+    assert(committed(back) && same(place(v), { actors: [], roles: APPROVERS }),
+      `Bob gives it back: a violation that lies with nobody lies with the roles of its rule again (got ${show(v)}, ${why(back)})`);
+    assert(same(requestsOf(await carol.rows('Basket')), ['r0', r1].sort()), 'where Carol sees it again');
+
+    await bob.patch(`resource/SESSION/1/Basket/${v1}`, [{ op: 'replace', path: 'Take', value: true }]);
+    const toRole = await bob.patch(`resource/SESSION/1/MyApprovals/${v1}`, [
+      { op: 'add', path: 'Roles', value: 'Approver' }, { op: 'remove', path: `Give_32_to/${bobId}` }]);
+    v = (await work(bob, 'approved')).find((x) => x.id === v1);
+    assert(committed(toRole) && same(place(v), { actors: [], roles: ['Approver'] }),
+      `a user can also give work to one role through an interface on liesWith[Violation*PrototypeContext.Role] (got ${show(v)}, ${why(toRole)})`);
+    assert(same(requestsOf(await carol.rows('Basket')), ['r0', r1].sort()), 'where an approver sees it');
   }
 
   console.log('▶ Roles that have the work of a rule without a statement of their own');
@@ -230,51 +280,64 @@ try {
     // Auditor is in no FOR of an interface, so the spec derives the atom of Ann as the application does.
     const ann = proxied('ann', 'Auditor', 'Ann');
     const annId = createHash('sha256').update('ann').digest('hex').slice(0, 32);
-    assert((await ann.signals()).some((m) => m.includes('r0')), 'a role that only maintains a rule, and that no interface names, sees the basket of that rule');
-    const v0 = (await work(bob, 'approved')).find((v) => v.causer === null && v.liesWith === 'approved');
-    const toAnn = await bob.patch(`resource/SESSION/1/Basket/${v0?.id}`, [{ op: 'replace', path: 'Give_32_to', value: annId }]);
-    assert(toAnn.body?.isCommitted === true, `such a user is an actor who may have the work (got ${show(toAnn.body?.notifications?.invariants ?? toAnn.text.slice(0, 200))})`);
+    assert((await ann.signals()).some((m) => m.includes('r0')), 'a role that only maintains a rule, and that no interface names, has its violations');
+    const v0 = (await work(bob, 'approved')).find((v) => v.causer === null)?.id;
+    await bob.patch(`resource/SESSION/1/Basket/${v0}`, [{ op: 'replace', path: 'Take', value: true }]);
+    const toAnn = await bob.patch(`resource/SESSION/1/MyApprovals/${v0}`, [
+      { op: 'add', path: 'Give_32_to', value: annId }, { op: 'remove', path: `Give_32_to/${bobId}` }]);
+    assert(committed(toAnn), `such a user is an actor who may have the work (got ${why(toAnn)})`);
     assert((await ann.signals()).some((m) => m.includes('r0')) && !(await carol.signals()).some((m) => m.includes('r0')),
       'and then sees it where an approver no longer does');
     await proxied('ann', 'Employee', 'Ann').signals();
-    assert((await work(bob, 'approved')).find((v) => v.id === v0?.id)?.liesWith === 'approved',
-      'until the user comes back without the role, and the work is in the basket again');
+    let v = (await work(bob, 'approved')).find((x) => x.id === v0);
+    assert(same(place(v), { actors: [], roles: APPROVERS }),
+      `until the user comes back without the role: the work leaves that user and lies with the roles (got ${show(v)})`);
 
-    const sam = proxied('sam', 'Senior', 'Sam');
-    const samId = await sam.actor();
-    assert((await sam.signals()).some((m) => m.includes(r1)), 'a role that is ISA a role that maintains the rule sees its basket');
-    const taken = await sam.patch(`resource/SESSION/1/Basket/${v1}`, [{ op: 'replace', path: 'Take', value: true }]);
-    assert(taken.body?.isCommitted === true, `and may have its work (got ${show(taken.body?.notifications?.invariants ?? taken.text.slice(0, 200))})`);
-    const w = (await work(sam, 'approved')).filter((v) => v.id === v1);
-    assert(w[0]?.liesWith === samId, `which then lies with that user (got ${show(w)})`);
-    await sam.patch(`resource/SESSION/1/MyApprovals/${v1}`, [{ op: 'replace', path: 'Give_32_to', value: 'approved' }]);
+    assert((await sam.signals()).some((m) => m.includes('r0')), 'a role that is ISA a role that maintains the rule has its violations');
+    const taken = await sam.patch(`resource/SESSION/1/Basket/${v0}`, [{ op: 'replace', path: 'Take', value: true }]);
+    assert(committed(taken), `and may take them (got ${why(taken)})`);
+    v = (await work(sam, 'approved')).find((x) => x.id === v0);
+    assert(same(place(v), { actors: [samId], roles: [] }), `which then lie with that user (got ${show(v)})`);
+    await sam.patch(`resource/SESSION/1/MyApprovals/${v0}`, [{ op: 'remove', path: `Give_32_to/${samId}` }]);
   }
 
   console.log('▶ Resolving work');
   {
     const approvedIt = await carol.patch(`resource/SESSION/1/Approve/${r1}`, [{ op: 'replace', path: 'Approved', value: true }]);
-    assert(approvedIt.body?.isCommitted === true, 'Carol approves the request');
+    assert(committed(approvedIt), 'Carol approves the request');
     const row = (await carol.rows('Approve')).find((r) => r._id_ === r1);
     assert(row?.Approved_32_by?._id_ === carolId, `the application records that Carol approved it (got ${show(row?.Approved_32_by)})`);
     assert(!(await work(carol, 'approved')).some((v) => v.id === v1), 'and the violation is gone, with its atom');
     assert(!(await bob.signals()).some((m) => m.includes(r1)), 'for Bob as well');
 
     const withdrawn = await carol.patch(`resource/SESSION/1/Approve/${r1}`, [{ op: 'replace', path: 'Approved', value: false }]);
-    assert(withdrawn.body?.isCommitted === true, 'Carol withdraws her approval');
+    assert(committed(withdrawn), 'Carol withdraws her approval');
     const after = (await carol.rows('Approve')).find((r) => r._id_ === r1);
     assert(after?.Approved_32_by == null, 'the application forgets who approved it');
     const w = (await work(carol, 'approved')).filter((v) => v.causer === carolId);
-    assert(w.length === 1 && w[0].liesWith === carolId,
-      `and the new violation lies with Carol, who caused it and may resolve it (got ${show(w)})`);
+    assert(w.length === 1 && same(place(w[0]), { actors: [], roles: APPROVERS }),
+      `and the new violation lies with the roles of the rule, though Carol caused it and may resolve it (got ${show(w)})`);
+
+    // The ExecEngine removes the approval that the request gives, so the violation is resolved and returns within one transaction.
+    const before = w[0]?.id;
+    const both = await carol.patch(`resource/SESSION/1/Approve/${r1}`, [
+      { op: 'replace', path: 'Approved', value: true }, { op: 'replace', path: 'Withdraw', value: true }]);
+    const again = (await work(carol, 'approved')).filter((v) => v.causer === carolId);
+    assert(committed(both) && again.length === 1 && same(requestsOf(await carol.rows('Basket')).filter((r) => r === r1), [r1]),
+      `a violation that is resolved and returns within one transaction is one violation again (got ${show(again)}, ${why(both)})`);
+    console.log(`  (the violation ${again[0]?.id === before ? 'kept its atom' : 'got a new atom with the same SRC and TGT'})`);
   }
 
   console.log('▶ A user who loses the role');
   {
+    const v = (await work(carol, 'approved')).find((x) => x.causer === carolId);
+    const taken = await carol.patch(`resource/SESSION/1/Basket/${v?.id}`, [{ op: 'replace', path: 'Take', value: true }]);
+    assert(committed(taken), `Carol takes the request (got ${why(taken)})`);
     carol.headers['X-Auth-Request-Groups'] = 'Employee';
     await carol.get('app/navbar');
-    const w = (await work(alice, 'approved')).filter((v) => v.causer === carolId);
-    assert(w.length === 1 && w[0].liesWith === 'approved',
-      `her work goes back to the basket (got ${show(w)})`);
+    const w = (await work(alice, 'approved')).find((x) => x.id === v?.id);
+    assert(same(place(w), { actors: [], roles: APPROVERS }),
+      `her work leaves her and lies with the roles (got ${show(w)})`);
     assert((await bob.signals()).some((m) => m.includes(r1)), 'where Bob sees it');
     carol.headers['X-Auth-Request-Groups'] = 'Approver';
   }
@@ -287,8 +350,8 @@ try {
     const r2 = made.body?.content?._id_;
     await dave.patch(`resource/SESSION/1/NewRequest/${r2}`, [{ op: 'replace', path: 'Amount', value: 5 }]);
     const w = (await work(dave, 'approved')).filter((v) => v.causer === daveId);
-    assert(w.length === 1 && w[0].liesWith === daveId,
-      `a request of an employee who is an approver too lies with that user (got ${show(w)})`);
+    assert(w.length === 1 && same(place(w[0]), { actors: [], roles: APPROVERS }),
+      `a request of an employee who is an approver too lies with the roles (got ${show(w)})`);
     assert(!(await dave.signals()).some((m) => m.includes('awaits approval')), 'who does not see it while working as an employee');
     await dave.activate('Approver');
     assert((await dave.signals()).some((m) => m.includes(r2)), 'and sees it while working as an approver');
@@ -304,19 +367,18 @@ try {
     const made = await ivan.post('resource/SESSION/1/NewRequest');
     const r6 = made.body?.content?._id_;
     const filled = await ivan.patch(`resource/SESSION/1/NewRequest/${r6}`, [{ op: 'replace', path: 'Amount', value: 7 }]);
-    assert(made.status < 300 && filled.body?.isCommitted === true,
-      `a reviewer can make a request (got ${show(made.body?.notifications?.invariants ?? made.text.slice(0, 200))})`);
+    assert(made.status < 300 && committed(filled), `a reviewer can make a request (got ${why(made)})`);
     const mine = async () => (await work(ivan, 'reviewed')).filter((v) => v.causer === ivanId);
     const w = await mine();
-    assert(w.length === 1 && w[0].liesWith === 'reviewed',
-      `its review lies in the basket of the rule, where the term after TO sends it, and not with its causer (got ${show(w)})`);
+    assert(w.length === 1 && same(place(w[0]), { actors: [], roles: ['Reviewer'] }),
+      `its review lies with the role Reviewer, and not with its causer, without a term after TO (got ${show(w)})`);
     await ivan.activate('Reviewer');
-    const own = await ivan.patch(`resource/SESSION/1/ReviewBasket/${w[0].id}`, [{ op: 'replace', path: 'Take', value: true }]);
+    const own = await ivan.patch(`resource/SESSION/1/ReviewBasket/${w[0]?.id}`, [{ op: 'replace', path: 'Take', value: true }]);
     assert(own.body?.isCommitted === false, 'Ivan cannot take the review of his own request');
-    assert((await mine())[0]?.liesWith === 'reviewed', 'so it stays in the basket');
-    const taken = await judy.patch(`resource/SESSION/1/ReviewBasket/${w[0].id}`, [{ op: 'replace', path: 'Take', value: true }]);
-    assert(taken.body?.isCommitted === true && (await mine())[0]?.liesWith === judyId,
-      `and Judy can (got ${show(taken.body?.notifications?.invariants ?? taken.text.slice(0, 200))})`);
+    assert(same(place((await mine())[0]), { actors: [], roles: ['Reviewer'] }), 'so it stays with the role');
+    const taken = await judy.patch(`resource/SESSION/1/ReviewBasket/${w[0]?.id}`, [{ op: 'replace', path: 'Take', value: true }]);
+    assert(committed(taken) && same(place((await mine())[0]), { actors: [judyId], roles: [] }),
+      `and Judy can (got ${show(await mine())}, ${why(taken)})`);
   }
 
   console.log('▶ Work with a place of its own');
@@ -327,9 +389,9 @@ try {
     const region = async () => (await frank.post('resource/SESSION/1/Regions')).body?.content?._id_;
     const [north, south, west] = [await region(), await region(), await region()];
     const set = await frank.patch(`resource/SESSION/1/Regions/${north}`, [{ op: 'replace', path: 'Checker', value: frankId }]);
-    assert(set.body?.isCommitted === true, `Frank checks the requests of the North (got ${show(set.body?.notifications?.invariants ?? set.text.slice(0, 200))})`);
+    assert(committed(set), `Frank checks the requests of the North (got ${why(set)})`);
     const basket = await frank.patch(`resource/SESSION/1/Regions/${south}`, [{ op: 'replace', path: 'Basket', value: 'Checkers South' }]);
-    assert(basket.body?.isCommitted === true, `the South has a basket that the script declares (got ${show(basket.body?.notifications?.invariants ?? basket.text.slice(0, 200))})`);
+    assert(committed(basket), `the South has a basket that the script declares (got ${why(basket)})`);
 
     const requestIn = async (reg) => {
       const id = (await alice.post('resource/SESSION/1/NewRequest')).body?.content?._id_;
@@ -340,18 +402,19 @@ try {
     const [r3, r4, r5] = [await requestIn(north), await requestIn(south), await requestIn(west)];
 
     const w = await work(alice, 'checked');
-    assert(w.length === 3 && same(w.map((v) => v.liesWith).sort(), [frankId, 'Checkers South', 'checked'].sort()),
-      `a request lies with the checker of its region, else in the basket of its region, else in the basket of the rule (got ${show(w)})`);
+    const places = w.map((v) => `${v.actors.join(',')}|${v.roles.join(',')}`).sort();
+    assert(w.length === 3 && same(places, [`${frankId}|`, 'Checkers South|', '|Checker'].sort()),
+      `the term after TO places a request with the checker of its region, else with the basket of its region, else it lies with the role (got ${show(w)})`);
     const sees = async (user) => {
       const messages = await user.signals();
       return [r3, r4, r5].map((r) => messages.some((m) => m.includes(r)));
     };
     assert(same(await sees(frank), [true, false, true]),
-      `Frank sees his own work and the basket of the rule, not the basket of the South (got ${show(await sees(frank))})`);
+      `Frank sees his own work and what lies with the role, not the basket of the South (got ${show(await sees(frank))})`);
     assert(same(await sees(heidi), [false, false, true]),
-      `Heidi, a checker too, sees only the basket of the rule (got ${show(await sees(heidi))})`);
+      `Heidi, a checker too, sees only what lies with the role (got ${show(await sees(heidi))})`);
     const member = await heidi.patch(`resource/SESSION/1/Me/${heidiId}`, [{ op: 'add', path: 'Draws_32_from', value: 'Checkers South' }]);
-    assert(member.body?.isCommitted === true, 'Heidi draws from the basket of the South');
+    assert(committed(member), 'Heidi draws from the basket of the South');
     assert(same(await sees(heidi), [false, true, true]),
       `and sees what lies in it, and still not the work of Frank (got ${show(await sees(heidi))})`);
   }

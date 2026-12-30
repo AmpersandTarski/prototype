@@ -169,6 +169,18 @@ class Concept
     private ?string $allAtomsQuery = null;
 
     /**
+     * For a product type (Ampersand 7.0.0, prototype#631): the name of its identity rule in
+     * rules.json, and the signatures of the relations that are its components, in the order of
+     * the declaration. Null and empty for any other concept.
+     */
+    private ?string $identityRuleName = null;
+
+    /**
+     * @var string[]
+     */
+    private array $componentSignatures = [];
+
+    /**
      * List with atom identifiers that exist in the concept
      *
      * Used to prevent unnecessary checks if atom exists in plug
@@ -238,6 +250,8 @@ class Concept
             $this->mysqlConceptTables[] = $this->mysqlConceptTable;
         }
         $this->allAtomsQuery = $conceptDef['allAtomsQuery'] ?? null;
+        $this->identityRuleName = $conceptDef['identityRule'] ?? null;
+        $this->componentSignatures = array_map(fn (array $c) => $c['relation'], (array)($conceptDef['components'] ?? []));
         // A null conceptTable is legitimate: ONE never has a SQL table, and since
         // compiler v5.9.4 (Ampersand#1672) a concept gets a table only when it
         // stores relations or some generated query enumerates it. A concept
@@ -503,6 +517,24 @@ class Concept
     public function getConceptTables(): array
     {
         return $this->mysqlConceptTables;
+    }
+
+    /**
+     * The identity rule of a product type (prototype#631), or null for any other concept
+     */
+    public function getIdentityRule(): ?\Ampersand\Rule\Rule
+    {
+        return is_null($this->identityRuleName) ? null : $this->app->getModel()->getRule($this->identityRuleName);
+    }
+
+    /**
+     * The relations that are the components of a product type (prototype#631)
+     *
+     * @return \Ampersand\Core\Relation[]
+     */
+    public function getComponentRelations(): array
+    {
+        return array_map(fn (string $signature) => $this->app->getModel()->getRelation($signature), $this->componentSignatures);
     }
 
     /**

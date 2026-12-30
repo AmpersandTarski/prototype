@@ -1560,11 +1560,11 @@ Impact in productie: none for a prototype that does not set the setting.
 
 ---
 
-**With the door on, a session of a visitor who presents a role of the script has the actor of that visitor: an atom of `ACTOR` that follows from the subject, the same at every visit**
-OK-41 · geldig · 2026-12-10 · herkomst: prototype#590, Ampersand#1802, Stef Joosten (the decisions about `ACTOR` and work baskets of December 2026), OK-32
+**With the door on, a session of a visitor who presents a role of the script has the actor of that visitor: an atom of `Actor` that follows from the subject, the same at every visit**
+OK-41 · geldig · 2026-12-10 · herkomst: prototype#590, Ampersand#1802, Stef Joosten (the decisions about `ACTOR` and work baskets of December 2026), OK-32, prototype#632 (Ampersand 7.0.0)
 
-In a script with the concept `ACTOR`, and with the door on, every request relates its session through
-`sessionActor` to one atom of `ACTOR`. That atom is the first 32 hexadecimal characters of the SHA-256 of
+In a script with the concept `Actor`, and with the door on, every request relates its session through
+`sessionActor` to one atom of `Actor`. That atom is the first 32 hexadecimal characters of the SHA-256 of
 the subject of the visitor. The subject is the claim `sub` of a bearer token that passed the checks of
 OK-32, and without a token the header `session.door.userHeader` of a trusted proxy. A visitor without a
 subject, or without a role that the script declares, has no actor, and the session is anonymous. The
@@ -1574,9 +1574,10 @@ actor.
 
 Overwegingen:
 
-1. The purpose is that a violation of a process rule lies with the user who caused it (Ampersand#1802).
-   The compiler states that in rules over `sessionActor`, so the framework says who the session is, and
-   the same person in two browsers is one actor.
+1. The purpose is that a violation of a process rule can lie with a user (Ampersand#1802): with an actor
+   that the term after `TO` of a statement `SIGNAL` gives, or with the user who takes it. The compiler
+   states that in rules over `sessionActor`, so the framework says who the session is, and the same person
+   in two browsers is one actor.
 2. The atom follows from the subject and is not the subject. An atom appears in addresses and in the log,
    and a subject can be an e-mail address. A hash needs no table that maps subjects to atoms, and 128 bits
    keep two subjects apart.
@@ -1584,11 +1585,11 @@ Overwegingen:
    the identity service that the framework checks itself; a header next to it is the word of whoever sent
    the request. `test/unit/DoorTest.php` and the spec of `test/projects/actors` guard this.
 4. A visitor without a role of the script has no actor. Such a visitor can open nothing but what
-   Anonymous may open, and `ACTOR` would otherwise hold everyone who ever passed the identity service.
-5. `actorRoles` follows the request, on every request, because a rule of the compiler returns the work
-   of a user who lost a role to the work basket of the rule. The application learns of a role that the
+   Anonymous may open, and `Actor` would otherwise hold everyone who ever passed the identity service.
+5. `actorRoles` follows the request, on every request, because a rule of the compiler takes the work of
+   a user who lost a role away from that user, so that it lies with the roles of its rule again. The application learns of a role that the
    administrator took away at the next request of that user; until then the work lies with that user.
-6. The claims reach the script through an API of the script, `ActorClaims`, with `I[ACTOR]` as its term
+6. The claims reach the script through an API of the script, `ActorClaims`, with `I[Actor]` as its term
    and the name of a claim as the label of a field. The script thereby chooses which personal data it
    keeps, and in which relation. A field of a claim that the visitor does not present is empty. The
    framework writes these fields itself, whatever their CRUD says, because no role of a user writes them.
@@ -1598,22 +1599,21 @@ Overwegingen:
 8. Every check of a token is done each time the claims are asked, twice per request. An answer that the
    framework kept for the second question outlived the key set and the settings it was checked with:
    `test/unit/DoorTest.php` accepted a token with an unknown key through it.
-9. Rejected: relations for name and e-mail address that the compiler adds to every script with `ACTOR`.
+9. Rejected: relations for name and e-mail address that the compiler adds to every script with `Actor`.
    Every such script would keep personal data, also one that needs only to tell users apart.
 10. Rejected: an actor from a login module of the framework. The application would know accounts again,
     which OK-32 placed outside it.
-11. With the door off no session has an actor. A violation then has no causer and lies in the work basket
-    of its rule, which every session with a role that maintains the rule sees: the behaviour of a script
-    without actors.
+11. With the door off no session has an actor. A violation then has no causer and lies with the roles that
+    maintain its rule, which every session in such a role sees: the behaviour of a script without actors.
 
 Impact op de specificatie: none in the framework. A script that wants the name or another claim of its
-users declares `API ActorClaims ON <context> : I[ACTOR] BOX [ "<claim>" : <relation> ]`.
+users declares `API ActorClaims ON <context> : I[Actor] BOX [ "<claim>" : <relation> ]`.
 
 Impact in productie: two settings, `session.door.userHeader` (default `X-Auth-Request-User`) and
 `session.door.claimHeaders` (default the e-mail address and the user name as oauth2-proxy passes them),
 with the environment variables `AMPERSAND_DOOR_USER_HEADER` and `AMPERSAND_DOOR_CLAIM_HEADERS`. The proxy
 passes the subject in the user header; the header counts under the same trust as the groups header.
-`ACTOR` holds one atom per visitor who ever presented a role. A script without `ACTOR`, and a prototype
+`Actor` holds one atom per visitor who ever presented a role. A script without `Actor`, and a prototype
 with the door off, behave as before.
 
 Technisch: `Door::visitorFromRequest` and `Door::actorId` give the visitor and the atom. `Session::holdActor`
@@ -1623,16 +1623,17 @@ maintains `sessionActor`, `isUser` and `actorRoles`, and `Session::importClaims`
 ---
 
 **The violations of a conjunct whose query names the session are evaluated for the session that asks, and stay outside the cache that all sessions share**
-OK-42 · geldig · 2026-12-10 · herkomst: prototype#590, Ampersand#1802, OK-41
+OK-42 · geldig · 2026-12-10 · herkomst: prototype#590, Ampersand#1802, OK-41, prototype#632 (Ampersand 7.0.0)
 
 A conjunct whose query contains `_SESSION` is evaluated every time its violations are read, and its
 violations are not in the conjunct cache. Every other conjunct is cached as before.
 
 Overwegingen:
 
-1. The purpose is that the signal of a violation reaches only the sessions of the actor it lies with.
-   The compiler states that in the rule itself, as a term over `"_SESSION";sessionActor`, so the
-   violations of such a rule differ per session.
+1. The purpose is that the signal of a violation reaches only the sessions that may see it: those of an
+   actor it lies with, of an actor that draws from such an actor, and of a role it lies with. The compiler
+   states that in the rule itself, as a term over `"_SESSION";sessionActor`, so the violations of such a
+   rule differ per session.
 2. The cache keeps the violations of a conjunct under the name of the conjunct, for all sessions. With
    `Conjunct::dependsOnSession` answering false, five checks of the spec of `test/projects/actors` fail:
    a colleague sees the work that lies with someone else.
@@ -1694,6 +1695,50 @@ may run with the rights it has on its own tables. Views on tables of another con
 
 Technisch: `StorageInterface::refreshStatistics`, implemented by `MysqlDB` and called in
 `AmpersandApp::reinstall`.
+
+---
+
+**A write that the database refuses because it gives an atom of a product type the components of another atom is a violation of the identity rule, and its transaction rolls back**
+OK-46 · geldig · 2026-12-30 · herkomst: prototype#631, Ampersand 7.0.0 (product types)
+
+When MariaDB refuses a write with error 1062 on the index `identity_<table>` that the compiler puts over the
+components of a product type, the write is not in the database, and the transaction holds a violation of the
+identity rule that `concepts.json` names in the field `identityRule` of the product type. The violation is the
+pair of the atom that the write was about and the atom that already has the same components. The transaction
+reports that violation as it reports a broken invariant, and rolls back, also with
+`transactions.ignoreInvariantViolations` and in a transaction that defers its conjuncts.
+
+Overwegingen:
+
+1. The purpose is that a user who makes a duplicate reads the message of the identity rule, such as
+   "Another Shortage has the same order and product.", where the database would give an error that names an
+   index. A request to an interface gets HTTP 200 with `isCommitted: false`, as for any broken invariant, and
+   an import gets 400, as for any import that does not commit.
+2. The index refuses at the moment of the write, and the identity rule is checked when the transaction
+   closes. Without the index two transactions that run at the same time could each add one of two equal rows,
+   because neither sees the row of the other when it checks its rules. So the refusal stays, and the report
+   follows from it.
+3. The database cannot hold the refused row, so committing the rest of the transaction would store something
+   else than what was asked. That is why a refused write rolls back even where a broken invariant may commit.
+4. The other atom follows from a query on the table of the product type, over the columns of the components.
+   Without an identity rule, without an open transaction, or without such an atom, the refusal stays the error
+   of the database, so a defect elsewhere does not hide behind the message of a rule.
+5. Rejected: finding the identity rule by its source concept and a prefix of its name. A script may declare a
+   second `IDENT` on the same concept, so that link is not unique; the compiler gives it in `identityRule`.
+6. Rejected: an error of the API with the message of the rule. The frontend then shows a fault, where a
+   rolled-back transaction with an invariant shows the user what to change.
+
+Impact op de specificatie: none. A product type, `CONCEPT Shortage (order : Order, product : Product)`, gives
+the relations, the identity rule and the index; `test/projects/product-types` guards the report.
+
+Impact in productie: a prototype without product types behaves as before. In one with product types a
+duplicate gives the message of the identity rule, and the database keeps its rows.
+
+Technisch: `MysqlDB::doQuery` turns error 1062 on an index `identity_…` into a `DuplicateIdentityException`,
+`MysqlDB::addLink` hands it to `MysqlDB::refuseDuplicate`, which finds the other atom and calls
+`Transaction::refuseWrite`, and `Transaction::checkInvariantRules` reports the violation.
+`Concept::getIdentityRule` and `Concept::getComponentRelations` read `identityRule` and `components` of
+`concepts.json`.
 
 ---
 

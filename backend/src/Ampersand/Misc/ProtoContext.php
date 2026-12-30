@@ -16,7 +16,7 @@ abstract class ProtoContext
         CPT_NAV_ITEM        = 'PrototypeContext.NavMenuItem',
         CPT_DATETIME        = 'PrototypeContext.DateTime',
         CPT_SESSION         = 'SESSION',
-        CPT_ACTOR           = 'ACTOR'; // only in a script that uses actors (OK-41)
+        CPT_ACTOR           = 'Actor'; // only in a script that uses actors (OK-41)
 
     // The namespace in which the compiler puts the concepts and relations of the meta model
     const NAME_PREFIX = 'PrototypeContext.';
@@ -38,11 +38,11 @@ abstract class ProtoContext
         REL_NAV_SEQ_NR              = 'PrototypeContext.seqNr[PrototypeContext.NavMenuItem*PrototypeContext.SeqNr]',
         REL_NAV_SUB_OF              = 'PrototypeContext.isSubItemOf[PrototypeContext.NavMenuItem*PrototypeContext.NavMenuItem]';
 
-    // Relations of actors, which the compiler adds to a script that uses the concept ACTOR (OK-41, Ampersand#1802)
+    // Relations of actors, which the compiler adds to a script that uses the concept Actor (OK-41, Ampersand#1802)
     const
-        REL_SESSION_ACTOR           = 'sessionActor[SESSION*ACTOR]',
-        REL_ACTOR_IS_USER           = 'isUser[ACTOR*ACTOR]',
-        REL_ACTOR_ROLES             = 'actorRoles[ACTOR*PrototypeContext.Role]';
+        REL_SESSION_ACTOR           = 'sessionActor[SESSION*Actor]',
+        REL_ACTOR_IS_USER           = 'isUser[Actor*Actor]',
+        REL_ACTOR_ROLES             = 'actorRoles[Actor*PrototypeContext.Role]';
 
     // The API through which the claims of a visitor are imported, if the script has one
     const

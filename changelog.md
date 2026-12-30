@@ -10,6 +10,30 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v4.0.0 (30 December 2026)
+
+This release bundles Ampersand 7.0.0. A script without product types and without actors compiles and runs as
+with v3.4.1; all 35 test projects that do not use actors pass with the new compiler.
+
+* **Product types (prototype#631, OK-46).** A script can declare `CONCEPT Shortage (order : Order, product : Product)`.
+  The compiler puts a unique index over the components in the database, so the database refuses a second row with
+  the same components, also between two transactions that run at the same time. The framework reports such a refusal
+  as a violation of the identity rule of the product type, with its message ("Another Shortage has the same order
+  and product."), and rolls the transaction back. A request to an interface answers 200 with `isCommitted: false`,
+  an import answers 400, as for any broken invariant; until now the user got HTTP 500 with the error of the database.
+  The test project `product-types` guards this.
+* **Actors in the language of Ampersand 7.0.0 (prototype#632, OK-41, OK-42).** The concept of actors is `Actor`,
+  with `sessionActor[SESSION*Actor]`, `isUser[Actor*Actor]` and `actorRoles[Actor*PrototypeContext.Role]`.
+  A violation lies with the roles that maintain its rule, unless `SIGNAL <rule> TO <term>` places it with actors,
+  and a user who takes it has it alone. A script with actors for Ampersand 6.7 up to 6.10 (`ACTOR`, `VIOLATION OF r`,
+  `ROLE R MAINTAINS r TO <term>`) needs `scripts/signal-and-violation-types.py` of the compiler, and an interface
+  that names the work basket of a rule needs to name what lies with the role instead, such as
+  `"_SESSION";PrototypeContext.sessionActiveRoles;liesWith[Violation*PrototypeContext.Role]~;I[VIOL_approved]`.
+  The test project `actors` is rewritten in that language.
+* **A name with `_AND` is refused by the compiler.** The ExecEngine splits an atom at `_AND`, and since 7.0.0 a name
+  may contain an underscore. With `core.concept.prefixAtomIdWithConceptName` on, an atom of a concept such as
+  `VIOL_ANDgate` would be split, so the compiler refuses such a name.
+
 ## v3.4.1 (28 December 2026)
 
 * **A cleanup of the meta population keeps the access that the model defines (prototype#625).**

@@ -43,12 +43,13 @@ The allowed roles of the session become exactly the presented roles; Anonymous s
 A session has one active role at a time.
 The first presented role becomes active, and a role that the visitor chose in the role menu stays active as long as the request presents it.
 Because this happens on every request, a group that the administrator removes in the identity service closes the door at the next request.
-A role that the script declares only with `ROLE ... MAINTAINS` counts as well: the door adds its atom to the metapopulation, where the compiler leaves it out.
+A role that the script declares only with `ROLE ... MAINTAINS` counts as well.
 
 ## The actor of a session
 
-A script that names `ACTOR` or `VIOLATION` lets every violation of a process rule lie with one actor: the user who caused it, a colleague, or a work basket.
-The page "Actors and violations" in the Ampersand documentation describes that language; it needs a compiler from v6.7.0 on.
+A script that names `Actor` or `Violation` lets a violation of a process rule lie with actors as well as with roles.
+A new violation lies with the actors that the term of `SIGNAL <rule> TO <term>` gives, and otherwise with the roles that maintain the rule; a user who takes it reserves it.
+The page "Actors and violations" in the Ampersand documentation describes that language; it needs a compiler from v7.0.0 on.
 The door tells such a script who the session is (design choice OK-41).
 
 | Setting | Environment variable | Meaning |
@@ -70,10 +71,10 @@ The application knows of a role that the administrator took away at the next req
 A script that wants to show who an actor is, declares an API with the name `ActorClaims`:
 
 ```text
-RELATION actorName[ACTOR*Name] [UNI]
-RELATION actorEmail[ACTOR*Email] [UNI]
+RELATION actorName[Actor*Name] [UNI]
+RELATION actorEmail[Actor*Email] [UNI]
 
-API ActorClaims ON Purchases : I[ACTOR] BOX
+API ActorClaims ON Purchases : I[Actor] BOX
   [ "preferred_username" : actorName
   , "email"              : actorEmail
   ]
@@ -84,9 +85,9 @@ When a session gets its actor, each field has the values of its claim, and a fie
 A script without this API keeps no personal data of its users.
 
 With the door off no session has an actor.
-Every violation then lies in the work basket of its rule, where each session with a role that maintains the rule sees it.
+Every violation then lies with the roles that maintain its rule, where each session in such a role sees it.
 
-The signal of a violation reaches only the sessions that have its work, so the application evaluates those rules for the session that asks, at every read of the notifications, and keeps their violations outside the cache that all sessions share (design choice OK-42).
+The signal of a violation reaches only the sessions that may see it: those of an actor it lies with, of an actor that draws from such an actor, and of a role it lies with, so the application evaluates those rules for the session that asks, at every read of the notifications, and keeps their violations outside the cache that all sessions share (design choice OK-42).
 
 ## Access from every allowed role
 

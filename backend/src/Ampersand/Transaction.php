@@ -17,6 +17,7 @@ use Ampersand\Rule\Conjunct;
 use Ampersand\Rule\RuleEngine;
 use Ampersand\Rule\ExecEngine;
 use Ampersand\Rule\Rule;
+use Ampersand\Rule\Violation;
 use Ampersand\AmpersandApp;
 use Ampersand\Event\TransactionEvent;
 use Ampersand\Exception\FatalException;
@@ -88,6 +89,15 @@ class Transaction
      * into O(n). See DesignChoices OK-07.
      */
     private bool $conjunctsDeferred = false;
+
+    /**
+     * The writes that the database refused because they break the identity of a product type
+     * (prototype#631), as violations of its identity rule. The database cannot hold such a write,
+     * so a transaction with one never commits.
+     *
+     * @var \Ampersand\Rule\Violation[]
+     */
+    private array $refusedWrites = [];
     
     /**
      * Specifies if the transaction is committed or rolled back
@@ -393,7 +403,7 @@ class Transaction
         // invariants now. Validation is deferred to a single later pass over the whole result
         // (e.g. GET /admin/ruleengine/evaluate/all). This keeps a record-by-record import at
         // O(n) instead of O(n²). A dry run never defers (it exists to check invariants).
-        if ($deferConjuncts && !$dryRun) {
+        if ($deferConjuncts && !$dryRun && empty($this->refusedWrites)) {
             $this->conjunctsDeferred = true;
             $this->invariantRulesHold = null; // not checked in this transaction
             $this->logger->info("Commit transaction {$this->id} with deferred conjunct evaluation");
@@ -426,7 +436,7 @@ class Transaction
             if ($this->invariantRulesHold) {
                 $this->logger->info("Commit transaction: {$this->id}");
                 $this->commit();
-            } elseif (!$this->invariantRulesHold && ($this->app->getSettings()->get('transactions.ignoreInvariantViolations') || $ignoreInvariantViolations)) {
+            } elseif (empty($this->refusedWrites) && ($this->app->getSettings()->get('transactions.ignoreInvariantViolations') || $ignoreInvariantViolations)) {
                 $this->logger->warning("Commit transaction {$this->id} with invariant violations");
                 $this->commit();
             } else {
@@ -784,10 +794,22 @@ class Transaction
             $rulesHold = false; // set to false if there is one or more violation
             $this->app->userLog()->invariant($violation); // notify user of broken invariant rules
         }
+        foreach ($this->refusedWrites as $violation) {
+            $rulesHold = false;
+            $this->app->userLog()->invariant($violation);
+        }
 
         return $rulesHold;
     }
     
+    /**
+     * Report a write that the database refused, as a violation of the identity rule it breaks (prototype#631)
+     */
+    public function refuseWrite(Violation $violation): void
+    {
+        $this->refusedWrites[] = $violation;
+    }
+
     public function invariantRulesHold(): ?bool
     {
         return $this->invariantRulesHold;

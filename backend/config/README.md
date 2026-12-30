@@ -29,7 +29,7 @@ These are loaded last and overwrite previous set settings.
 * AMPERSAND_DOOR_TOKEN_ISSUER -> session.door.tokenIssuer
 * AMPERSAND_DOOR_TOKEN_AUDIENCE -> session.door.tokenAudience
 * AMPERSAND_DOOR_TRUSTED_PROXIES -> session.door.trustedProxies
-* AMPERSAND_DOOR_USER_HEADER -> session.door.userHeader (the header with the subject of the visitor, for a script with `ACTOR`)
+* AMPERSAND_DOOR_USER_HEADER -> session.door.userHeader (the header with the subject of the visitor, for a script with `Actor`)
 * AMPERSAND_DOOR_CLAIM_HEADERS -> session.door.claimHeaders (claims in headers, as `claim=Header`, comma-separated)
 * AMPERSAND_ACCESSIBLE_INTERFACES_IFC -> rbac.accessibleInterfacesIfcId (see OK-34)
 

@@ -32,6 +32,8 @@ use Ampersand\Transaction;
 use Psr\Log\LoggerInterface;
 use Ampersand\Exception\NotInstalledException;
 use Ampersand\Plugs\MysqlDB\Exception\DatabaseGuardException;
+use Ampersand\Plugs\MysqlDB\Exception\DuplicateIdentityException;
+use Ampersand\Rule\Violation;
 use Ampersand\Plugs\MysqlDB\Exception\MysqlConnectionException;
 use Ampersand\Plugs\MysqlDB\Exception\MysqlDeadlockException;
 use Ampersand\Plugs\MysqlDB\Exception\MysqlQueryException;
@@ -480,6 +482,11 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
                 case 1451: // Error: 1451 SQLSTATE: 23000 (ER_ROW_IS_REFERENCED_2), a foreign key of --foreign-keys
                 case 1452: // Error: 1452 SQLSTATE: 23000 (ER_NO_REFERENCED_ROW_2), a foreign key of --foreign-keys
                     throw new DatabaseGuardException("The database guard refused a write. MYSQL err{$e->getCode()}: '{$e->getMessage()}' in query: {$query}", previous: $e);
+                case 1062: // Error: 1062 SQLSTATE: 23000 (ER_DUP_ENTRY), here only the index over the components of a product type
+                    if (preg_match("/for key '(?:[^']*\\.)?(identity_[^']+)'/", $e->getMessage(), $match)) {
+                        throw new DuplicateIdentityException($match[1], "MYSQL err{$e->getCode()}: '{$e->getMessage()}' in query: {$query}", $e);
+                    }
+                    throw new MysqlQueryException("MYSQL err{$e->getCode()}: '{$e->getMessage()}' in query: {$query}", previous: $e);
                 default:
                     throw new MysqlQueryException("MYSQL err{$e->getCode()}: '{$e->getMessage()}' in query: {$query}", previous: $e);
             }
@@ -1154,18 +1161,23 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
         $srcCol = $relTable->srcCol()->getName();
         $tgtCol = $relTable->tgtCol()->getName();
 
-        switch ($relTable->inTableOf()) {
-            case TableType::Binary: // Relation is administrated in n-n table
-                $this->execute("REPLACE INTO \"{$table}\" (\"{$srcCol}\", \"{$tgtCol}\") VALUES ('{$srcAtomId}', '{$tgtAtomId}')");
-                break;
-            case TableType::Src: // Relation is administrated in concept table (wide) of source of relation
-                $this->execute("UPDATE \"{$table}\" SET \"{$tgtCol}\" = '{$tgtAtomId}' WHERE \"{$srcCol}\" = '{$srcAtomId}'");
-                break;
-            case TableType::Tgt: //  Relation is administrated in concept table (wide) of target of relation
-                $this->execute("UPDATE \"{$table}\" SET \"{$srcCol}\" = '{$srcAtomId}' WHERE \"{$tgtCol}\" = '{$tgtAtomId}'");
-                break;
-            default:
-                throw new FatalException("Unsupported TableType '{$relTable->inTableOf()->value}' to addLink for for relation '{$relation}'");
+        try {
+            switch ($relTable->inTableOf()) {
+                case TableType::Binary: // Relation is administrated in n-n table
+                    $this->execute("REPLACE INTO \"{$table}\" (\"{$srcCol}\", \"{$tgtCol}\") VALUES ('{$srcAtomId}', '{$tgtAtomId}')");
+                    break;
+                case TableType::Src: // Relation is administrated in concept table (wide) of source of relation
+                    $this->execute("UPDATE \"{$table}\" SET \"{$tgtCol}\" = '{$tgtAtomId}' WHERE \"{$srcCol}\" = '{$srcAtomId}'");
+                    break;
+                case TableType::Tgt: //  Relation is administrated in concept table (wide) of target of relation
+                    $this->execute("UPDATE \"{$table}\" SET \"{$srcCol}\" = '{$srcAtomId}' WHERE \"{$tgtCol}\" = '{$tgtAtomId}'");
+                    break;
+                default:
+                    throw new FatalException("Unsupported TableType '{$relTable->inTableOf()->value}' to addLink for for relation '{$relation}'");
+            }
+        } catch (DuplicateIdentityException $e) {
+            $this->refuseDuplicate($relation, $relTable, $srcAtomId, $tgtAtomId, $e);
+            return;
         }
 
         // Check if query resulted in an affected row
@@ -1174,6 +1186,57 @@ class MysqlDB implements ConceptPlugInterface, RelationPlugInterface, IfcPlugInt
         $this->recordDeltaPair($relation, $srcAtomId, $tgtAtomId);
     }
     
+    /**
+     * Report a link that the database refused, because it gives an atom of a product type the
+     * components of another atom (prototype#631), as a violation of the identity rule.
+     *
+     * The unique index over the components refuses the write at once, where the identity rule is
+     * only checked when the transaction closes. So the write is left out, and the transaction gets
+     * the pair of the two atoms with the same components: it reports that violation as it reports a
+     * broken invariant, and rolls back. Without an identity rule or an open transaction to report
+     * to, the refusal stays the error of the database.
+     */
+    protected function refuseDuplicate(Relation $relation, MysqlDBRelationTable $relTable, string $srcAtomId, string $tgtAtomId, DuplicateIdentityException $e): void
+    {
+        $inSrc = $relTable->inTableOf() === TableType::Src;
+        $concept = $inSrc ? $relation->srcConcept : $relation->tgtConcept;
+        $rule = $concept->getIdentityRule();
+        $transaction = Transaction::getCurrent();
+        if (is_null($rule) || is_null($transaction) || $relTable->inTableOf() === TableType::Binary) {
+            throw $e;
+        }
+
+        // The other atom: the one whose components equal those of this atom after the write
+        $table = $relTable->getName();
+        $keyCol = ($inSrc ? $relTable->srcCol() : $relTable->tgtCol())->getName();
+        $setCol = ($inSrc ? $relTable->tgtCol() : $relTable->srcCol())->getName();
+        $atomId = $inSrc ? $srcAtomId : $tgtAtomId;
+        $value = $inSrc ? $tgtAtomId : $srcAtomId;
+        $same = ["o.\"{$setCol}\" = '{$value}'"];
+        foreach ($concept->getComponentRelations() as $component) {
+            foreach ($component->getMysqlTables() as $componentTable) {
+                if ($componentTable->getName() !== $table || $componentTable->inTableOf() === TableType::Binary) {
+                    continue;
+                }
+                $col = ($componentTable->inTableOf() === TableType::Src ? $componentTable->tgtCol() : $componentTable->srcCol())->getName();
+                if ($col !== $setCol) {
+                    $same[] = "o.\"{$col}\" = s.\"{$col}\"";
+                }
+            }
+        }
+        $result = $this->execute(
+            "SELECT o.\"{$keyCol}\" AS \"other\" FROM \"{$table}\" o JOIN \"{$table}\" s ON s.\"{$keyCol}\" = '{$atomId}'"
+            . " WHERE o.\"{$keyCol}\" <> '{$atomId}' AND " . implode(' AND ', $same)
+        );
+        $other = is_array($result) ? ($result[0]['other'] ?? null) : null;
+        if (is_null($other)) {
+            throw $e;
+        }
+
+        $this->logger->info("The index {$e->indexName} refused a duplicate of {$other}; reported as a violation of {$rule}");
+        $transaction->refuseWrite(new Violation($rule, $atomId, $other));
+    }
+
     /**
      * Delete link (srcAtom,tgtAtom) into database table for relation r
      */
