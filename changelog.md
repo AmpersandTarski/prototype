@@ -10,6 +10,17 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v4.0.1 (30 December 2026)
+
+This release bundles Ampersand 7.0.1.
+* **A name in a script holds no underscore again.** Ampersand 7.0.0 allowed an underscore in every name; 7.0.1
+  refuses a name such as `order_line` with "The name … holds an underscore, and a name in a script holds none."
+  The violation type `VIOL_<rule>` is the only exception. A name that the compiler makes keeps its underscore in
+  the generated files, such as the identity rule `identity_Shortage`. Of the 36 test projects, 26 pass with the new
+  compiler, `ifc45` stays a known red (#415), and 9 have no spec; none of them uses an underscore in a name.
+  The refusal of `_AND` now concerns only a rule whose name starts with AND, such as the violation type
+  `VIOL_ANDgate`; prototype#633 stays open for it.
+
 ## v4.0.0 (30 December 2026)
 
 This release bundles Ampersand 7.0.0. A script without product types and without actors compiles and runs as
