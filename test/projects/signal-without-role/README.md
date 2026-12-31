@@ -15,4 +15,4 @@ The model follows the probe `Norole.adl` of the compiler: `approver[Request*Acto
 - A request that a visitor makes with himself as approver is committed, and its violation lies with him and with no role; the interface `MyApprovals` shows it to him.
 - A request without an approver is refused with the message of `actorForApproved` only, and is not kept.
 
-The spec also prints which signals of `approved` the approver gets, without judging them: the framework gives a session the signals of the rules that its active roles maintain (`AmpersandApp::setRulesToMaintain`), so a rule that no role maintains reaches no session.
+- The approver Bob gets the signal of his request and not that of r1, and another actor, Carol, does not get the signal of Bob's request (prototype#639, with a compiler from v7.2.0 on).

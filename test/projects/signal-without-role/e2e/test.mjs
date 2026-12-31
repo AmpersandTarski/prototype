@@ -114,9 +114,13 @@ console.log('▶ A request without an approver');
 console.log('▶ Who gets a signal of approved');
 {
   const signals = await bob.signals();
-  const ofApproved = signals.filter((s) => s.ruleName === 'approved' || show(s).includes('awaits approval'));
-  console.log(`  observation: the approver Bob gets ${ofApproved.length} signal(s) of approved: ${show(ofApproved).slice(0, 300)}`);
-  console.log(`  observation: all signals of Bob: ${show(signals).slice(0, 300)}`);
+  console.log(`  observation: all signals of Bob: ${show(signals).slice(0, 400)}`);
+  assert(show(signals).includes(r2.slice(0, 20)), `the approver Bob gets the signal of his request (got ${show(signals).slice(0, 300)})`);
+  assert(!show(signals).includes('r1'), 'and not that of r1, which lies with basket');
+  const carol = visitor('carol', 'Employee');
+  const carolSignals = await carol.signals();
+  assert(typeof (await carol.actor()) === 'string' && !show(carolSignals).includes(r2.slice(0, 20)),
+    `another actor does not get the signal of Bob's request (got ${show(carolSignals).slice(0, 300)})`);
 }
 
 process.exit(failureCount() > 0 ? 1 : 0);
