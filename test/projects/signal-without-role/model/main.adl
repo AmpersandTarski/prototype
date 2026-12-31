@@ -1,0 +1,35 @@
+CONTEXT Norole IN ENGLISH
+PURPOSE CONTEXT Norole
+{+ A rule that no role maintains, whose violations a statement SIGNAL places with actors (Ampersand 7.1.0).
+The term after TO is not total: a request without an approver gives no actor, and the invariant actorForApproved refuses it. +}
+
+RELATION isApproved[Request*Request] [PROP]
+RELATION approver[Request*Actor] [UNI]
+RULE approved : I[Request] |- isApproved
+MEANING "Every request is approved."
+MESSAGE "A request awaits approval."
+SIGNAL approved TO SRC;approver
+POPULATION approver CONTAINS [ ("r1", "basket") ]
+ENDCONTEXT
+
+INTERFACE Me ON Norole FOR Employee : "_SESSION";sessionActor cRud BOX <TABLE>
+  [ "Actor" : I cRud
+  ]
+
+INTERFACE Requests ON Norole FOR Employee : "_SESSION";V[SESSION*Request] CRud BOX <TABLE>
+  [ "Request"  : I        cRud
+  , "Approver" : approver cRUd
+  , "Approved" : isApproved cRUd
+  ]
+
+INTERFACE MyApprovals ON Norole FOR Employee :
+  "_SESSION";sessionActor;liesWith[Violation*Actor]~;I[VIOL_approved] cRud BOX <TABLE>
+  [ "Request" : SRC cRud
+  ]
+
+INTERFACE AllWork ON Norole FOR Employee : "_SESSION";V[SESSION*VIOL_approved] cRud BOX <TABLE>
+  [ "Violation" : I                                         cRud
+  , "Request"   : SRC                                       cRud
+  , "Lies with" : liesWith[Violation*Actor]                 cRud
+  , "Roles"     : liesWith[Violation*PrototypeContext.Role] cRud
+  ]

@@ -10,6 +10,19 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v4.1.0 (31 December 2026)
+
+This release bundles Ampersand 7.1.0.
+
+* **A rule that no role maintains can be a process rule.** In 7.1.0 a statement `SIGNAL r TO <term>` makes r a process
+  rule, also when no role maintains it. A violation of r lies with the actors that the term gives, and the invariant
+  `PrototypeContext.actorFor<R>` refuses a transaction after which a violation would lie with nobody. The new test
+  project `signal-without-role` guards this: an installation that judges the invariants succeeds, a violation lies
+  with its approver and with no role, and a request without an approver is refused with the message of that invariant.
+  A session does not yet get the signals of such a rule, also not the session of the actor it lies with (prototype#639).
+  With the candidate of the new compiler, 26 of the other 36 test projects pass, `ifc45` stays a known red (#415), and
+  9 have no spec; `signal-without-role`, `actors` and `product-types` pass with the image of v7.1.0.
+
 ## v4.0.1 (30 December 2026)
 
 This release bundles Ampersand 7.0.1.
