@@ -85,9 +85,14 @@ When a session gets its actor, each field has the values of its claim, and a fie
 A script without this API keeps no personal data of its users.
 
 With the door off no session has an actor.
-Every violation then lies with the roles that maintain its rule, where each session in such a role sees it.
+Every violation then lies with the roles that maintain its rule.
 
-The signal of a violation reaches only the sessions that may see it: those of an actor it lies with, of an actor that draws from such an actor, and of a role it lies with, so the application evaluates those rules for the session that asks, at every read of the notifications, and keeps their violations outside the cache that all sessions share (design choice OK-42).
+The signal of a violation reaches only the sessions that may see it (design choice OK-42).
+A session with an actor gets the violations that lie with its actor or with an actor that draws from it, and the violations that lie with its active role.
+A session without an actor gets only the violations that arose in it, whichever role is active; so with the door off, the work of a role reaches no session.
+A session with an actor that causes a violation gets no signal of it unless the violation lies with that session.
+This needs a compiler from v7.2.0 on, which gives each process rule of such a script its violation type in `rules.json`; the application evaluates every rule with a violation type for every session, at every read of the notifications, and keeps their violations outside the cache that all sessions share.
+The page "Who sees a violation" in the Ampersand documentation describes the term with which the compiler decides this.
 
 ## Access from every allowed role
 

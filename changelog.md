@@ -10,6 +10,23 @@ Given a version number MAJOR.MINOR.PATCH, increment the:
 
 Additional labels for pre-release and build metadata are available as extensions to the MAJOR.MINOR.PATCH format. In our case this is e.g. `-rc.1`, `-rc.2`.
 
+## v4.2.0 (31 December 2026)
+
+This release bundles Ampersand 7.2.0.
+
+* **A session gets the signals that are meant for it (prototype#639).** In a script that names `Actor` or
+  `Violation`, compiler 7.2.0 gives each process rule its violation type in `rules.json`, and its term decides which
+  session sees which violation. The framework now evaluates every rule with a violation type for every session.
+  A session with an actor gets the violations that lie with its actor, also of a rule that no role maintains, and
+  those that lie with its active role. A session without an actor gets only the violations that arose in it,
+  whichever role is active, so with the door off the work of a role reaches no session of such a script. A session
+  with an actor that causes a violation gets no signal of it unless the violation lies with that session. A script
+  without `Actor` or `Violation` keeps the signals of the rules that its active role maintains.
+* The new test projects `notify-per-session` (door on) and `notify-per-session-off` (door off) guard this, and
+  `signal-without-role` now checks that the approver gets the signal of his request and another actor does not.
+* A session that maintains no rule reads its notifications in about 11 ms more than in v4.1.0, measured with 100
+  requests of 30 steps.
+
 ## v4.1.0 (31 December 2026)
 
 This release bundles Ampersand 7.1.0.
