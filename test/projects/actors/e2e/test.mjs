@@ -12,7 +12,7 @@
  */
 import { createServer } from 'node:http';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
-import { assert, baseUrl, failureCount } from '../../../spec-support/browser-spec.mjs';
+import { assert, baseUrl, failureCount, sessionClient } from '../../../spec-support/browser-spec.mjs';
 
 const ISSUER = 'http://host.docker.internal:9473';
 const AUDIENCE = 'http://actors.test';
@@ -52,25 +52,10 @@ await new Promise((resolve) => identityService.listen(9473, '0.0.0.0', resolve))
 
 /** A browser with a session of its own, which sends the given headers with every request. */
 function browser(headers = {}) {
-  let cookie = null;
+  const client = sessionClient(headers);
   const user = {
-    headers,
-    async api(path, opts = {}) {
-      const resp = await fetch(`${baseUrl}/api/v1/${path}`, {
-        ...opts,
-        headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...user.headers },
-      });
-      const setCookie = resp.headers.get('set-cookie');
-      if (setCookie) cookie = setCookie.split(';')[0];
-      const text = await resp.text();
-      let body = null;
-      try {
-        body = JSON.parse(text);
-      } catch {
-        body = null;
-      }
-      return { status: resp.status, body, text };
-    },
+    headers: client.headers,
+    api: client.api,
     get: (path) => user.api(path).then((r) => r.body),
     patch: (path, ops) => user.api(path, { method: 'PATCH', body: JSON.stringify(ops) }),
     post: (path) => user.api(path, { method: 'POST', body: '{}' }),

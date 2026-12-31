@@ -11,7 +11,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { assert, baseUrl, failureCount, repoRoot } from '../../../spec-support/browser-spec.mjs';
+import { assert, baseUrl, failureCount, repoRoot, sessionClient } from '../../../spec-support/browser-spec.mjs';
 
 const show = (x) => JSON.stringify(x);
 const byText = (a, b) => String(a).localeCompare(String(b));
@@ -29,25 +29,9 @@ const actorForMessage = actorFor && (actorFor.message || `Violation of rule '${a
 
 /** A browser with a session of its own, behind the proxy, as the given visitor in the given groups. */
 function visitor(subject, groups) {
-  let cookie = null;
-  const headers = { 'X-Auth-Request-User': subject, 'X-Auth-Request-Groups': groups };
+  const client = sessionClient({ 'X-Auth-Request-User': subject, 'X-Auth-Request-Groups': groups });
   const user = {
-    async api(path, opts = {}) {
-      const resp = await fetch(`${baseUrl}/api/v1/${path}`, {
-        ...opts,
-        headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...headers },
-      });
-      const setCookie = resp.headers.get('set-cookie');
-      if (setCookie) cookie = setCookie.split(';')[0];
-      const text = await resp.text();
-      let body = null;
-      try {
-        body = JSON.parse(text);
-      } catch {
-        body = null;
-      }
-      return { status: resp.status, body, text };
-    },
+    api: client.api,
     get: (path) => user.api(path).then((r) => r.body),
     post: (path, body) => user.api(path, { method: 'POST', body: show(body) }),
     async rows(ifc) {

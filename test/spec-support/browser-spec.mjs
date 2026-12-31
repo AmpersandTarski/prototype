@@ -91,3 +91,30 @@ export async function callResource(method, path, body) {
   }
   return { status: resp.status, json, text };
 }
+
+/* A browser with a session of its own: it keeps the cookie of its session and sends the given headers with every
+ * request. The headers are read at each request, so a spec can change them between requests. An answer comes back
+ * as its status, its JSON (null when it is not JSON) and its text. */
+export function sessionClient(headers = {}) {
+  let cookie = null;
+  const client = {
+    headers,
+    async api(path, opts = {}) {
+      const resp = await fetch(`${baseUrl}/api/v1/${path}`, {
+        ...opts,
+        headers: { 'Content-Type': 'application/json', ...(cookie ? { Cookie: cookie } : {}), ...client.headers },
+      });
+      const setCookie = resp.headers.get('set-cookie');
+      if (setCookie) cookie = setCookie.split(';')[0];
+      const text = await resp.text();
+      let body = null;
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = null;
+      }
+      return { status: resp.status, body, text };
+    },
+  };
+  return client;
+}
