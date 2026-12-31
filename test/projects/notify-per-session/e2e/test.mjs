@@ -8,7 +8,7 @@
  * the work of its active role and what lies with its actor; nobody gets a signal merely for having caused it.
  */
 import { assert, failureCount } from '../../../spec-support/browser-spec.mjs';
-import { actorId, session, violationsOf } from '../support.mjs';
+import { actorId, expireSessionOf, session, violationsOf } from '../support.mjs';
 
 const show = (x) => JSON.stringify(x);
 const same = (got, want) => show(got) === show(want);
@@ -43,5 +43,39 @@ assert(r3.committed, `erin makes a request owned by bob (got ${show(r3)})`);
 assert(same(await erin.about(r3.id), ['hasAmount']), `erin gets hasAmount by her role, not approved, which lies with bob (got ${show(await erin.about(r3.id))})`);
 assert(same(await bob.about(r3.id), ['approved', 'hasAmount']), `bob gets both (got ${show(await bob.about(r3.id))})`);
 assert(same(await anon2.about(r2.id), []) && same(await anon2.about(r3.id), []), 'an anonymous session gets no signal of what sessions with an actor caused');
+
+console.log('▶ The end of a session without an actor');
+{
+  // An expired session that comes back: the framework resets it, so it continues as a new session
+  const anon5 = session();
+  const r5 = await anon5.newRequest();
+  assert(same(await anon5.about(r5.id), ['hasAmount']), `a session gets the signal of what it caused (got ${show(await anon5.about(r5.id))})`);
+  await expireSessionOf(erin, r5.id);
+  await anon5.api('app/notifications'); // meets the expired session, which the framework resets
+  const after5 = await violationsOf(erin, r5.id);
+  assert(after5.Missing.exists && after5.Missing.aroseInSession === false, `after the reset the violation exists and records no session (got ${show(after5)})`);
+  assert(same(await anon5.about(r5.id), []), `and the reset session no longer gets its signal (got ${show(await anon5.about(r5.id))})`);
+
+  // An expired session that does not come back: the next new session collects it as garbage
+  const anon3 = session();
+  const r4 = await anon3.newRequest();
+  await expireSessionOf(erin, r4.id);
+  await session().api('app/navbar'); // a new session starts, which deletes the expired sessions
+  const after4 = await violationsOf(erin, r4.id);
+  assert(after4.Missing.exists && after4.Missing.aroseInSession === false, `after the garbage collection the violation exists and records no session (got ${show(after4)})`);
+}
+
+console.log('▶ A session without an actor that gets one');
+{
+  const anon6 = session();
+  const r6 = await anon6.newRequest();
+  assert(same(await anon6.about(r6.id), ['hasAmount']), `an anonymous session gets the signal of what it caused (got ${show(await anon6.about(r6.id))})`);
+  anon6.headers['X-Auth-Request-User'] = 'vera';
+  anon6.headers['X-Auth-Request-Groups'] = 'Visitor';
+  assert((await anon6.rows('Me'))[0]?._id_ === actorId('vera'), 'the same session, behind the door as vera (Visitor), has her actor');
+  const after6 = await violationsOf(erin, r6.id);
+  assert(after6.Missing.exists && after6.Missing.aroseInSession === true, `the violation still records the session it arose in (got ${show(after6)})`);
+  assert(same(await anon6.about(r6.id), []), `but the session, which now has an actor, no longer gets its signal (got ${show(await anon6.about(r6.id))})`);
+}
 
 process.exit(failureCount() > 0 ? 1 : 0);
