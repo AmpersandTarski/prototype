@@ -105,6 +105,12 @@ class Rule
      * @var array{relation: string, operation: string}|null
      */
     protected ?array $enforce = null;
+
+    /**
+     * For a process rule of a script with actors: the concept of its violations, such as VIOL_approved.
+     * Null for every other rule, and for every rule of a compiler without the field violationType.
+     */
+    protected ?string $violationType = null;
     
     /**
      * Constructor
@@ -135,6 +141,7 @@ class Rule
         $this->message = $ruleDef['message'];
         
         $this->enforce = $ruleDef['enforce'] ?? null;
+        $this->violationType = $ruleDef['violationType'] ?? null;
 
         // Conjuncts
         foreach ($ruleDef['conjunctIds'] as $conjId) {
@@ -203,6 +210,14 @@ class Rule
     public function enforceInserts(): bool
     {
         return ($this->enforce['operation'] ?? null) === 'insert';
+    }
+
+    /**
+     * Whether the violations of this rule are atoms of a violation type, whose term says which session sees them
+     */
+    public function hasViolationType(): bool
+    {
+        return $this->violationType !== null;
     }
 
     public function isSignalRule(): bool
