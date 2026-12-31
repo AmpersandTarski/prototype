@@ -1,0 +1,27 @@
+CONTEXT Notify IN ENGLISH
+PURPOSE CONTEXT Notify
+{+ Probe for the proof notify-per-session (prototype#639): who sees a violation that lies with a role,
+and a violation that a session without an actor caused. +}
+
+REPRESENT Amount TYPE INTEGER
+RELATION amount[Request*Amount] [UNI]
+RELATION requestedBy[Request*Actor] [UNI] RECORDS I[Request]
+RULE hasAmount : I[Request] |- amount;amount~
+MESSAGE "A request has no amount yet."
+ROLE Employee MAINTAINS hasAmount
+ENDCONTEXT
+
+INTERFACE Me ON Notify FOR Anonymous, Employee, Visitor : "_SESSION";sessionActor cRud BOX <TABLE>
+  [ "Actor" : I cRud
+  ]
+
+INTERFACE NewRequest ON Notify FOR Anonymous, Employee, Visitor : "_SESSION";V[SESSION*Request] CRud BOX <TABLE>
+  [ "Request" : I      cRud
+  , "Amount"  : amount cRUd
+  ]
+
+INTERFACE Arisen ON Notify FOR Anonymous, Employee, Visitor : "_SESSION";V[SESSION*VIOL_hasAmount] cRud BOX <TABLE>
+  [ "Violation" : I       cRud
+  , "Request"   : SRC     cRud
+  , "Arose in"  : aroseIn cRud
+  ]

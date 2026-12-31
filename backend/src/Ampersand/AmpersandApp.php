@@ -410,6 +410,14 @@ class AmpersandApp
             }
         }
         
+        // Every process rule with a violation type, for every session: its term says which violations the session
+        // sees (with its actor, with an active role, or caused by this session without an actor)
+        foreach ($this->model->getAllRules('signal') as $rule) {
+            if ($rule->hasViolationType()) {
+                $this->rulesToMaintain[] = $rule;
+            }
+        }
+
         // Remove duplicates
         $this->rulesToMaintain = array_unique($this->rulesToMaintain);
 

@@ -1,0 +1,157 @@
+=== stand=710 requests=500 steps=2 variant=plain 10:05:09
+requests=500 steps=2 plain compiler=Ampersand-v7.1.0 [notify-per-session-proof:4121df318], build install=5.848122s
+new request median=83 p10=76 p90=92 ms (n=7)
+amount median=43 p10=40 p90=47 ms (n=7)
+approval median=58 p10=57 p90=59 ms (n=7)
+notifications bob median=23 p10=22 p90=23 ms (n=31)
+  signals of bob: 1007 in 2 rules
+notifications alice median=14 p10=13 p90=14 ms (n=31)
+  signals of alice: 0 in 0 rules
+notifications vic median=13 p10=13 p90=14 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=13 p10=13 p90=13 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=proof requests=500 steps=2 variant=plain 10:05:34
+requests=500 steps=2 plain compiler=Ampersand-v7.1.0 [notify-per-session-proof:635cb19ec*], buil install=3.517862s
+new request median=83 p10=78 p90=99 ms (n=7)
+amount median=41 p10=40 p90=42 ms (n=7)
+approval median=62 p10=56 p90=69 ms (n=7)
+notifications bob median=23 p10=23 p90=24 ms (n=31)
+  signals of bob: 1007 in 2 rules
+notifications alice median=15 p10=15 p90=15 ms (n=31)
+  signals of alice: 0 in 0 rules
+notifications vic median=15 p10=15 p90=16 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=15 p10=14 p90=15 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=710 requests=500 steps=2 variant=halfsignal 10:05:55
+requests=500 steps=2 halfsignal compiler=Ampersand-v7.1.0 [notify-per-session-proof:4121df318], build install=3.648993s
+new request median=83 p10=76 p90=90 ms (n=7)
+amount median=40 p10=38 p90=44 ms (n=7)
+approval median=50 p10=48 p90=51 ms (n=7)
+notifications bob median=17 p10=16 p90=17 ms (n=31)
+  signals of bob: 500 in 1 rules
+notifications alice median=13 p10=13 p90=14 ms (n=31)
+  signals of alice: 0 in 0 rules
+notifications vic median=12 p10=12 p90=14 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=12 p10=12 p90=14 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=proof requests=500 steps=2 variant=halfsignal 10:06:16
+requests=500 steps=2 halfsignal compiler=Ampersand-v7.1.0 [notify-per-session-proof:635cb19ec*], buil install=3.315442s
+new request median=80 p10=75 p90=93 ms (n=7)
+amount median=42 p10=39 p90=46 ms (n=7)
+approval median=53 p10=52 p90=55 ms (n=7)
+notifications bob median=20 p10=20 p90=21 ms (n=31)
+  signals of bob: 750 in 2 rules
+notifications alice median=14 p10=14 p90=18 ms (n=31)
+  signals of alice: 7 in 1 rules
+notifications vic median=14 p10=13 p90=14 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=13 p10=13 p90=14 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=710 requests=2000 steps=2 variant=plain 10:06:39
+requests=2000 steps=2 plain compiler=Ampersand-v7.1.0 [notify-per-session-proof:4121df318], build install=6.325058s
+new request median=191 p10=189 p90=221 ms (n=7)
+amount median=90 p10=89 p90=103 ms (n=7)
+approval median=165 p10=150 p90=168 ms (n=7)
+notifications bob median=53 p10=51 p90=56 ms (n=31)
+  signals of bob: 4007 in 2 rules
+notifications alice median=16 p10=16 p90=17 ms (n=31)
+  signals of alice: 0 in 0 rules
+notifications vic median=15 p10=15 p90=17 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=15 p10=15 p90=16 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=proof requests=2000 steps=2 variant=plain 10:07:25
+requests=2000 steps=2 plain compiler=Ampersand-v7.1.0 [notify-per-session-proof:635cb19ec*], buil install=6.634634s
+new request median=175 p10=169 p90=185 ms (n=7)
+amount median=76 p10=74 p90=85 ms (n=7)
+approval median=142 p10=137 p90=145 ms (n=7)
+notifications bob median=50 p10=49 p90=53 ms (n=31)
+  signals of bob: 4007 in 2 rules
+notifications alice median=17 p10=17 p90=18 ms (n=31)
+  signals of alice: 0 in 0 rules
+notifications vic median=17 p10=16 p90=17 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=17 p10=16 p90=19 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=710 requests=2000 steps=2 variant=halfsignal 10:08:11
+requests=2000 steps=2 halfsignal compiler=Ampersand-v7.1.0 [notify-per-session-proof:4121df318], build install=6.397182s
+new request median=193 p10=184 p90=195 ms (n=7)
+amount median=87 p10=82 p90=87 ms (n=7)
+approval median=126 p10=123 p90=127 ms (n=7)
+notifications bob median=33 p10=33 p90=35 ms (n=31)
+  signals of bob: 2000 in 1 rules
+notifications alice median=16 p10=15 p90=17 ms (n=31)
+  signals of alice: 0 in 0 rules
+notifications vic median=15 p10=15 p90=15 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=15 p10=15 p90=16 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=proof requests=2000 steps=2 variant=halfsignal 10:09:03
+requests=2000 steps=2 halfsignal compiler=Ampersand-v7.1.0 [notify-per-session-proof:635cb19ec*], buil install=6.667904s
+new request median=184 p10=181 p90=187 ms (n=7)
+amount median=80 p10=77 p90=83 ms (n=7)
+approval median=135 p10=132 p90=136 ms (n=7)
+notifications bob median=42 p10=42 p90=43 ms (n=31)
+  signals of bob: 3000 in 2 rules
+notifications alice median=17 p10=17 p90=18 ms (n=31)
+  signals of alice: 7 in 1 rules
+notifications vic median=17 p10=17 p90=18 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=17 p10=16 p90=18 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=710 requests=100 steps=30 variant=plain 10:09:54
+requests=100 steps=30 plain compiler=Ampersand-v7.1.0 [notify-per-session-proof:4121df318], build install=10.742701s
+new request median=343 p10=337 p90=345 ms (n=7)
+amount median=141 p10=136 p90=144 ms (n=7)
+approval median=178 p10=174 p90=180 ms (n=7)
+notifications bob median=73 p10=72 p90=78 ms (n=31)
+  signals of bob: 3203 in 30 rules
+notifications alice median=37 p10=37 p90=40 ms (n=31)
+  signals of alice: 0 in 0 rules
+notifications vic median=37 p10=36 p90=39 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=37 p10=36 p90=39 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=proof requests=100 steps=30 variant=plain 10:10:43
+requests=100 steps=30 plain compiler=Ampersand-v7.1.0 [notify-per-session-proof:635cb19ec*], buil install=18.819586s
+new request median=353 p10=347 p90=357 ms (n=7)
+amount median=144 p10=141 p90=150 ms (n=7)
+approval median=183 p10=178 p90=184 ms (n=7)
+notifications bob median=77 p10=76 p90=80 ms (n=31)
+  signals of bob: 3203 in 30 rules
+notifications alice median=50 p10=49 p90=52 ms (n=31)
+  signals of alice: 0 in 0 rules
+notifications vic median=50 p10=49 p90=52 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=49 p10=49 p90=52 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=710 requests=100 steps=30 variant=halfsignal 10:11:45
+requests=100 steps=30 halfsignal compiler=Ampersand-v7.1.0 [notify-per-session-proof:4121df318], build install=9.481581s
+new request median=345 p10=323 p90=363 ms (n=7)
+amount median=130 p10=120 p90=142 ms (n=7)
+approval median=142 p10=139 p90=147 ms (n=7)
+notifications bob median=53 p10=52 p90=54 ms (n=31)
+  signals of bob: 1598 in 15 rules
+notifications alice median=35 p10=34 p90=36 ms (n=31)
+  signals of alice: 0 in 0 rules
+notifications vic median=34 p10=34 p90=36 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=34 p10=34 p90=36 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== stand=proof requests=100 steps=30 variant=halfsignal 10:12:29
+requests=100 steps=30 halfsignal compiler=Ampersand-v7.1.0 [notify-per-session-proof:635cb19ec*], buil install=25.319490s
+new request median=352 p10=339 p90=364 ms (n=7)
+amount median=135 p10=133 p90=151 ms (n=7)
+approval median=160 p10=157 p90=169 ms (n=7)
+notifications bob median=69 p10=68 p90=72 ms (n=31)
+  signals of bob: 2348 in 30 rules
+notifications alice median=51 p10=50 p90=53 ms (n=31)
+  signals of alice: 105 in 15 rules
+notifications vic median=50 p10=49 p90=53 ms (n=31)
+  signals of vic: 0 in 0 rules
+notifications anon median=48 p10=47 p90=54 ms (n=31)
+  signals of anon: 0 in 0 rules
+=== done 10:13:33

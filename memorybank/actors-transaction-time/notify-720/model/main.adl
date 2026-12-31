@@ -1,0 +1,40 @@
+CONTEXT Notify IN ENGLISH
+PURPOSE CONTEXT Notify
+{+ Probe for compiler 7.2.0 with the framework side of prototype#639: who gets the signal of a violation.
+hasAmount lies with the roles Employee and Anonymous; approved lies with the owner of a request, and no role maintains it. +}
+
+REPRESENT Amount TYPE INTEGER
+RELATION amount[Request*Amount] [UNI]
+RELATION owner[Request*Actor] [UNI]
+RELATION isApproved[Request*Request] [PROP]
+RELATION requestedBy[Request*Actor] [UNI] RECORDS I[Request]
+
+RULE hasAmount : I[Request] |- amount;amount~
+MESSAGE "A request has no amount yet."
+ROLE Employee MAINTAINS hasAmount
+ROLE Anonymous MAINTAINS hasAmount
+
+RULE approved : owner;owner~ |- isApproved
+MESSAGE "An owned request awaits approval."
+SIGNAL approved TO SRC;owner
+ENDCONTEXT
+
+INTERFACE Me ON Notify FOR Anonymous, Employee, Visitor : "_SESSION";sessionActor cRud BOX <TABLE>
+  [ "Actor" : I cRud
+  ]
+
+INTERFACE NewRequest ON Notify FOR Anonymous, Employee, Visitor : "_SESSION";V[SESSION*Request] CRud BOX <TABLE>
+  [ "Request" : I      cRud
+  , "Amount"  : amount cRUd
+  , "Owner"   : owner  cRUd
+  ]
+
+INTERFACE Missing ON Notify FOR Anonymous, Employee, Visitor : "_SESSION";V[SESSION*VIOL_hasAmount] cRud BOX <TABLE>
+  [ "Violation" : I   cRud
+  , "Request"   : SRC cRud
+  ]
+
+INTERFACE Pending ON Notify FOR Anonymous, Employee, Visitor : "_SESSION";V[SESSION*VIOL_approved] cRud BOX <TABLE>
+  [ "Violation" : I   cRud
+  , "Request"   : SRC cRud
+  ]
