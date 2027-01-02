@@ -73,6 +73,16 @@ Stef: "De sessie van #555 heeft zichzelf herpakt en begint opnieuw, dus dat is g
 Daarom ruimt `opruimen.sh` (in `~/.local/bin`, afspraak in `werkwijze/Branches.md` van de Werkplaats) de worktrees op, eerst zonder `--ruim` om te zien wat het wil doen en daarna met `--ruim`.
 Het script laat een worktree staan waarvan de tak commits heeft die niet in `main` staan, of die zonder merge-commit in `main` kwam en korter dan 72 uur geleden nog gebruikt is; een eigen lus met `git worktree remove` of `rm` kent die toetsen niet.
 
+### `origin/main` na een fetch over HTTPS
+
+Tussen 28 december 2026 en 1 januari 2027 faalden in drie sessies zes aanroepen omdat `refs/remotes/origin/main` lokaal ontbrak.
+`git grep`, `git diff` en `git rev-parse` gaven "bad revision 'origin/main'" of "invalid reference: origin/main",
+en `gh pr merge` gaf twee keer "fetching ref refs/remotes/origin/main failed: reference does not exist".
+Elke keer ging er een `git fetch` vooraf van de URL `https://github.com/AmpersandTarski/prototype.git`, met `gh` als credential helper, omdat SSH naar GitHub niet werkte.
+Een fetch van een URL in plaats van de remote `origin` zet `main` in `FETCH_HEAD`, en werkt `refs/remotes/origin/main` alleen bij met een refspec die die ref noemt:
+`git -c credential.helper= -c credential.helper='!gh auth git-credential' fetch https://github.com/AmpersandTarski/prototype.git '+refs/heads/main:refs/remotes/origin/main'`.
+Met `git show-ref origin/main` na de fetch is te zien of de ref er staat, vóór een diff of een `gh pr merge` erop steunt.
+
 ## 3. Base Image Bouwen (Voor linux/amd64)
 Het base image (`ampersandtarski/prototype-framework:local`) wordt gebruikt in `FROM` statements van alle test- en klantprojecten.
 **ALTIJD bouwen voor `linux/amd64`**, ook op Apple Silicon:
